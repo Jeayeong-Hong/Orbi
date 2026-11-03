@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "harness": {
+    "repository": "https://github.com/Jeayeong-Hong/Harness",
+    "version": "0.1.0",
+    "commit": "bfc37366138b547fb2624600f9bcf18957cc667f",
+    "checkout": "../Harness",
+    "preset": "nextjs-supabase",
+    "mode": "config-only",
+    "sourceModified": false
+  },
+  "projectRules": {
+    "common": ["AGENTS.md", "docs/harness/workflow.md", "docs/harness/review.md"],
+    "extension": "AGENTS.override.md",
+    "reason": "Harness 0.1.0 owns the entire root AGENTS.md; override explicitly loads common policy."
+  },
+  "reusedGlobalSkills": [
+    { "name": "systematic-debugging", "path": "~/.agents/skills/systematic-debugging/SKILL.md", "repository": "https://github.com/obra/superpowers", "catalogVersion": "7.0.1", "catalogCommit": "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b", "sha256": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202" },
+    { "name": "test-driven-development", "path": "~/.agents/skills/test-driven-development/SKILL.md", "repository": "https://github.com/obra/superpowers", "catalogVersion": "7.0.1", "catalogCommit": "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b", "sha256": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d" },
+    { "name": "verification-before-completion", "path": "~/.agents/skills/verification-before-completion/SKILL.md", "repository": "https://github.com/obra/superpowers", "catalogVersion": "7.0.1", "catalogCommit": "2ce8aa15d05bd57213e6f746f953aafb7ded7a8b", "sha256": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3" }
+  ],
+  "notInstalled": {
+    "supabase-postgres-best-practices": "Not present globally; CLI only supports the full four-skill set, which collides with three installed skills. Reconsider when implementing SQL.",
+    "vercel-react-best-practices": "Disabled in Harness catalog pending upstream notice review."
+  },
+  "expectedDoctorWarnings": ["skills", "global-skills", "override", "application"],
+  "verificationScope": "Individual reused SKILL.md hashes match the pinned catalog. This does not certify whole skill directories, plugin behavior, Auth, RLS, or agent compliance."
+}

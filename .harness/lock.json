@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "07070f79d5279288b7d30d59ae88098d89ca4f9e3bfaea8048d79c1336ee3f70"
+    },
+    {
+      "path": "docs/harness/workflow.md",
+      "sha256": "00e8207eb04c4e03da8f6681be688d2ec79987e7911ee1a8f02b3d7fe2ae51fa"
+    },
+    {
+      "path": "docs/harness/review.md",
+      "sha256": "ef33d679fe8e1839c0b7465a515b963d2ee436f024a653b67a996ed211d30833"
+    },
+    {
+      "path": "docs/harness/templates/PRD.md",
+      "sha256": "39e21e859460c9ac3c60bbcfdd906a299ffae8ea9120ee5acd7425fe75b74ddb"
+    },
+    {
+      "path": "docs/harness/templates/ARCHITECTURE.md",
+      "sha256": "b95fbb71c75a51a4e7ed4103bc0b569b58f0352677391d5f5089f21a00c0e002"
+    },
+    {
+      "path": "docs/harness/templates/TASK.md",
+      "sha256": "c9f25f6597434946936515d324ebade17e9962b3a337fe2db47fcf7338badab0"
+    },
+    {
+      "path": ".harness/.gitignore",
+      "sha256": "3c3b37ea3424f4e43f5641f681546f32fb748d48a779df3a2336b0e603882ed3"
+    },
+    {
+      "path": ".harness/config.json",
+      "sha256": "416f2c82b23204eda232fc315665a801984f996e261360f588832cfd300a5645"
+    }
+  ]
+}
