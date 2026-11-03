@@ -1,0 +1,24 @@
+# Bootstrap execution ledger
+
+Plan: `docs/plans/2026-11-03-orbi-bootstrap.md`.
+
+- 2026-11-03: user approved local implementation by asking to continue. GitHub creation/push still requires final review and approval.
+- Pre-flight: Task 1 supplies immutable Harness policy; Task 2/3 consume its workflow. Override explicitly loads common policy. Task 2 supplies workspace aliases and UI exports used by Task 3/4. Task 3 supplies env/auth boundaries exercised by Task 4. No conflicting interfaces found.
+- Ruling: use the existing empty bootstrap checkout, without a second worktree or another workflow bundle, as the approved initial-main exception. Preserve `ddd2973` history and rename master only after verification.
+- Task 1: official config-only init created eight managed files plus lock; no external skill copied. Installed common workflow/review read before code work.
+- Corepack 11.28.10 downloaded to the user cache with approval. No global pnpm install or global configuration change.
+- UI direction: cool gray #f4f7f8, ink #20343b, white #ffffff, teal #216b66, muted #536b73. System Korean-friendly sans stack avoids build-time font downloads. Responsive left-aligned product introduction and one working in-page link; no pretend user data or unavailable navigation.
+- Ruling: Turbo and shadcn spawn `pnpm` by name, but Corepack alone did not expose that binary on this machine. A reviewed root postinstall creates only project-local Corepack pnpm shims in node_modules/.bin. This fixes child process resolution without a global install or PATH change. Initial ignore-scripts install is followed by explicit local shim setup.
+- Ruling: shadcn@4.23.0 registry Button requested aggregate radix-ui and a separate cn package, while its viewed source also imports CVA. Use the reviewed registry source with the existing local cn helper and only Radix Slot/CVA, preserving its license in packages/ui/NOTICE.md. No aggregate UI package added.
+- TDD evidence: config stub produced 10 failing assertions, then 11 passed. Auth/session stubs produced four failing assertions, then all 20 unit tests passed. Mocks replace external SDK calls, not real authentication/RLS verification.
+- Task 2/3: Next production build and both workspace type checks passed. Shared Button is consumed by start and not-found pages; features/entities remain absent.
+- Ruling: the first FSD run flagged a single-consumer shell, a missing shared/api entry, provider naming, and official Next layer aliases. Both pages now consume the shell; shared/api has browser/server public entries; App query setup uses a purpose-based segment. Only the plugin's alias spelling heuristic is disabled. A Windows scoped override did not match; all actual dependency/public API rules remain enabled.
+- 2026-11-04: six negative architecture probes were rejected: higher layer, same-layer cross-slice, public API bypass, import cycle, UI-to-app dependency, and client import of server-only entry. Every temporary source fixture was removed in finally cleanup.
+- Browser smoke: six scenario/viewport cases passed with a normal-user run, exit 0. A preceding sandbox run passed assertions but hung during Windows process cleanup and was interrupted; it is not counted as a successful overall run.
+- Harness doctor: normal-user environment exit 0, healthy true, eight payload files intact; four expected warning categories documented. Sandbox Codex detection is not authoritative.
+- Fresh read-only Codex instruction check: loaded Orbi override, read all three common policy references, reported the requested Orbi/public API and common verification rules. This is one observed session, not a certificate of future compliance. No implementation delegation was used.
+- CodeRabbit authentication check returned authenticated false. No CodeRabbit analysis or automatic login was attempted. Native review follows the common checklist; external independent review remains unavailable.
+- Fresh manifest-only frozen installation: 444 packages linked, root local-shim postinstall ran, generated pnpm.cmd verified. Installed metadata scan covered 442 distinct package versions and found no dependency lifecycle declarations. Both CI YAML files parsed; all action pins resolved from upstream tags. Credential-pattern scan had no findings.
+- Visual QA: desktop and 390px dev pages returned HTTP 200 with no browser errors/overflow. Corrected a Korean heading orphan line, recaptured both sizes, and inspected them directly.
+- Final production browser run after UI correction: 6/6 passed, full exit 0. Dev server cleanup from the sandbox required a checked normal-user stop of our own Next process before that run.
+- Ruling: create local main/develop and purpose-specific commits before the final remote approval, so the user can approve a concrete result. This preserves the authorized bootstrap history; GitHub mutations still wait for approval.
