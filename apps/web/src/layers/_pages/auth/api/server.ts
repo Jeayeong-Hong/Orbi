@@ -1,0 +1,23 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { createServerSupabaseClient, createWritableSupabaseClient, requireUser } from "@/layers/shared/api/index.server";
+import { getSupabaseConfig } from "@/layers/shared/config";
+
+export async function confirmEmail(request: Request) {
+  const url = new URL(request.url);
+  const token_hash = url.searchParams.get("token_hash");
+  if (!token_hash || token_hash.length > 2048 || url.searchParams.get("type") !== "email" || !getSupabaseConfig()) redirect("/login?status=confirmation-failed");
+  const client = await createWritableSupabaseClient();
+  const { error } = await client.auth.verifyOtp({ token_hash, type: "email" });
+  if (error) redirect("/login?status=confirmation-failed");
+  redirect("/account");
+}
+
+export async function getAccount() {
+  if (!getSupabaseConfig()) redirect("/login?status=unavailable");
+  let user;
+  try { user = await requireUser(); } catch { redirect("/login?status=required"); }
+  const client = await createServerSupabaseClient();
+  const { data, error } = await client.from("profiles").select("display_name, timezone").eq("user_id", user.id).maybeSingle();
+  return { profile: data as { display_name: string; timezone: string } | null, failed: Boolean(error) };
+}

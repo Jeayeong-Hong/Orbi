@@ -1,4 +1,5 @@
 import { Button } from "@orbi/ui/components/button";
+import Link from "next/link";
 import { AppShell } from "@/layers/widgets/app-shell";
 
 const areas = [
@@ -15,6 +16,7 @@ export function StartPage() {
         <h1 className="break-keep text-[clamp(2rem,4vw,3.4rem)] font-semibold leading-[1.25] tracking-[-0.065em]">하루를 가볍게,<br />중요한 일은 선명하게.</h1>
         <p className="mt-7 max-w-sm text-base leading-8 text-muted-foreground">흩어진 일정과 할 일, 이어가고 싶은 습관까지.<br className="hidden sm:block" /> Orbi에서 나만의 일상을 차분히 정리하세요.</p>
         <Button asChild size="lg" className="mt-9"><a href="#overview">Orbi 살펴보기</a></Button>
+        <p className="mt-5"><Link href="/login" className="text-sm underline underline-offset-4">로그인 / 회원가입</Link></p>
       </div>
       <div aria-hidden="true" className="relative mx-auto grid aspect-square w-full max-w-[400px] place-items-center">
         <div className="absolute inset-[4%] rounded-full border border-border" />

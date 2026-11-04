@@ -25,6 +25,7 @@
     "eslint-config-next": "16.4.4",
     "eslint-plugin-import": "2.32.0",
     "eslint-import-resolver-typescript": "4.4.5",
+    "supabase": "3.0.0",
     "turbo": "2.11.10",
     "typescript": "6.0.3"
   }

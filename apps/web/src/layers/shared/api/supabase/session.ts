@@ -5,10 +5,15 @@ import { getSupabaseConfig } from "@/layers/shared/config";
 
 export async function refreshSession(request: NextRequest) {
   const config = getSupabaseConfig();
-  if (!config) return NextResponse.next({ request });
+  if (!config) {
+    const response = NextResponse.next({ request });
+    if (/^\/(login|signup|account|auth)(\/|$)/.test(request.nextUrl.pathname)) response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
 
   const updates: Parameters<SetAllCookies>[0] = [];
-  const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
+  const responseHeaders = new Headers({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
   const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),

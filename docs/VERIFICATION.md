@@ -1,5 +1,11 @@
 # Bootstrap verification
 
+> 아래 bootstrap 기록은 당시 결과다. 2026-11-04 feature/auth 후속 구현 및
+> 현재 PC 검증은 [작업 기록](work/2026-11-04-auth.md)을 따른다. 인증 코드와
+> profiles migration/RLS/pgTAP 및 별도 live Auth Playwright가 추가됐다.
+> lint/typecheck/test(41개)/build와 기본 Playwright(12개)는 통과했으나
+> Docker/Supabase CLI가 없어 실제 Auth/RLS는 아직 실행 검증하지 못했다.
+
 검증일: 2026-11-03~04, Windows / Node 22.19.0 / pnpm 11.28.10. 현재 범위는 로컬 bootstrap이다. GitHub 생성·push와 원격 CI는 최종 승인 전이며 Supabase 원격 리소스는 변경하지 않았다.
 
 ## 실제 결과

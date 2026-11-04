@@ -12,3 +12,18 @@ export async function createServerSupabaseClient() {
     cookies: { getAll: () => store.getAll() },
   });
 }
+
+/** Only call from a Server Action or Route Handler, where cookie writes are legal. */
+export async function createWritableSupabaseClient() {
+  const config = getSupabaseConfig();
+  if (!config) throw new Error("Supabase is not configured");
+  const store = await cookies();
+  return createServerClient(config.url, config.publishableKey, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll(updates) {
+        for (const { name, value, options } of updates) store.set(name, value, options);
+      },
+    },
+  });
+}
