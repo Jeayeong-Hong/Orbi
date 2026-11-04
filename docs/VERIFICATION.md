@@ -8,6 +8,8 @@
 > 실제 DB pgTAP 41개와 이메일 확인·로그인·프로필·만료 갱신·로그아웃
 > Playwright 2개도 통과했다. 원격 연결/배포 현황과 Windows 재부팅 필요 상태는
 > [배포 기록](work/2026-11-04-auth-deploy.md)을 따른다.
+> 무료 기본 확인메일 PKCE 전환 후 [최종 CI 41798233436](https://github.com/Jeayeong-Hong/Orbi/actions/runs/41798233436)도
+> 실제 DB 41개/인증 2개를 통과했다. [후속 인계](work/2026-11-04-auth-handoff.md).
 
 검증일: 2026-11-03~04, Windows / Node 22.19.0 / pnpm 11.28.10. 현재 범위는 로컬 bootstrap이다. GitHub 생성·push와 원격 CI는 최종 승인 전이며 Supabase 원격 리소스는 변경하지 않았다.
 

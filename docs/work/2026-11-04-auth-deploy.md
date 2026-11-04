@@ -93,3 +93,16 @@ feature/auth push 및 Vercel Preview READY/HTTP 검증. 외부 인증 또는 재
 - PKCE 변경 root lint/typecheck/test(43)/build/test:e2e(12) 통과.
   기본메일 실제 CI와 최종 redeploy 결과는 다음 단계에서 확인한다.
 - main/develop merge 없음. Vercel 보호 설정을 해제하지 않았다.
+
+## 최종 확인
+
+- 사용자 컨텍스트 분리 피드백 반영: 최종 CI 확인을 새 컨텍스트 작업자에게
+  위임하고 관리자 로그 재탐색을 멈췄다. 후속 단계는
+  [최소 인계 기록](2026-11-04-auth-handoff.md)을 먼저 읽는다.
+- 코드 f449c31, 실제 기본메일 PKCE CI 41798233436 성공:
+  https://github.com/Jeayeong-Hong/Orbi/actions/runs/41798233436
+  pgTAP41, desktop/mobile2, retry0, build 성공.
+- 최신 Git Preview dpl_EprJTVg98NiYQ6pjG8PMRqBRZ3cv READY.
+  고정 feature/auth 주소를 이 배포로 갱신하고 로그인 HTTP200/no-store 확인.
+- 외부 사용자 메일 전달은 기본 SMTP 제약이 남고, Windows 로컬 Docker는
+  설치된 VirtualMachinePlatform 적용을 위한 재부팅 후 실행 확인이 필요하다.
