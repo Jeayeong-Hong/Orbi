@@ -27,7 +27,10 @@ test("real signup, confirmation, profile, expired session refresh and logout", a
   const response = await request.get(`http://127.0.0.1:54324/api/v1/message/${encodeURIComponent(messageID)}`);
   const message = await response.json() as { HTML: string };
   const link = message.HTML.match(/href="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
-  if (!link || !link.startsWith("http://127.0.0.1:3000/auth/confirm?")) throw new Error("Missing local confirmation link");
+  if (!link) throw new Error("Missing confirmation link");
+  const confirmation = new URL(link);
+  if (confirmation.origin !== "http://127.0.0.1:54321" || confirmation.pathname !== "/auth/v1/verify") throw new Error("Unexpected confirmation origin");
+  if (confirmation.searchParams.get("redirect_to") !== "http://127.0.0.1:3000/auth/confirm") throw new Error("Unexpected confirmation destination");
   await page.goto(link);
   await expect(page).toHaveURL("/account");
   await expect(page.getByRole("heading", { name: "내 계정" })).toBeVisible();

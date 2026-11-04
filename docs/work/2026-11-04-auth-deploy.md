@@ -52,3 +52,44 @@ Harness 정책/lock, 기존 사용자 변경, 다른 서비스 프로젝트는 �
 feature/auth push 및 Vercel Preview READY/HTTP 검증. 외부 인증 또는 재부팅이
 필요해 진행하지 못한 항목은 정확히 기록한다. 원격 Supabase는 대상·권한을
 확인한 경우에만 연결하고, 개인정보나 secret을 로그/커밋에 남기지 않는다.
+
+## 현재 원격 결과
+
+- 사용자 지정대로 새 무료 Supabase 조직 `xgnoey`
+  (`fyriihplngadumeayeyx`) 생성. 서울 리전 프로젝트 `orbi`
+  (`zsqatiaycbkrgnyieews`) 생성 및 CLI link 완료.
+- 사용자 별도 승인 후 원격 migration `20261104000000` 적용/이력 일치.
+  원격 publishable 키만 사용한 익명 profiles 조회 HTTP 401 확인.
+- 전체 키 목록 저장 방식은 자동 검토에서 거부되어 실행하지 않음.
+  CLI의 기본 secret 마스킹을 유지하고 publishable 키만 필터링해 로컬 보관.
+- `66de512 feat(auth): add Supabase authentication and profile isolation`
+  커밋 및 origin/feature/auth push 완료.
+- 실제 격리 CI 실행 41795080227 성공:
+  https://github.com/Jeayeong-Hong/Orbi/actions/runs/41795080227
+  pgTAP 41 tests, 실제 이메일 확인/로그인/프로필/만료 갱신/로그아웃
+  Playwright desktop/mobile 2 tests 모두 통과. 원격 프로덕션 테스트와 구분.
+- Vercel 승인 후 `orbi` 생성 (`prj_RhzZ1kxPcGNKaP9XuR5MPI9kGVuM`),
+  팀 `team_D9TdUmkUtQrHaVY4oi7l1FmE`, Node 22.x와 workspace 외부 소스 사용 설정.
+- Vercel connector의 환경 변수 쓰기는 403 권한 제한.
+  안내된 공식 CLI 65.10.0 경로로 전환, 사용자 로그인을 대기 중.
+- Vercel CLI 로그인 후 Preview public client env 및 Corepack 설정 완료.
+  기본 API 요청이 production target으로 반환되어 첫 빌드를 즉시 취소했다.
+  API `preview` 인자는 지원되지 않았고 `staging` 요청도 자동 검토로 실행되지
+  않았다. 이후 정확한 커밋 git archive를 CLI `--environment preview`로 배포해
+  target null(Preview), READY를 확인했다. custom environment 생성 없음.
+- 배포 `dpl_9XCW5rjzFWKjQrz6ss2nKjoYGorM`:
+  https://orbi-6vpoabk65-x-gnoeys-projects.vercel.app
+  승인된 고정 주소: https://orbi-git-feature-auth-x-gnoeys-projects.vercel.app
+- 무료 기본 메일 제공자는 template 변경을 400으로 거부한다. 업그레이드 없이
+  기본 메일 PKCE code 확인을 추가했다. 실패 회귀 테스트 2개 확인 후 구현,
+  code와 token_hash 혼합 거부 및 고정 목적지 검사. 단위 43개 통과.
+  가입한 브라우저에서 확인하도록 안내하고, 이미 이메일을 확인한 경우 로그인 안내.
+- Hosted Auth에는 확인메일 기본 template을 유지하고, Site URL을 승인된
+  Preview의 /auth/confirm으로, 비밀번호 최소 길이를 8로 설정했다.
+  선언되지 않은 원격 설정은 보존했으며 JWT는 3600초다. 로컬 테스트는 60초.
+- `vercel curl`의 응답은 앱 대신 Vercel SSO 302였다. 후속 env-run 검증
+  명령이 의도치 않게 check-hosted 임시 프로젝트를 생성해 사용자에게 알렸고,
+  사용자의 명시 삭제 승인 후 해당 임시 프로젝트·배포만 삭제했다.
+- PKCE 변경 root lint/typecheck/test(43)/build/test:e2e(12) 통과.
+  기본메일 실제 CI와 최종 redeploy 결과는 다음 단계에서 확인한다.
+- main/develop merge 없음. Vercel 보호 설정을 해제하지 않았다.

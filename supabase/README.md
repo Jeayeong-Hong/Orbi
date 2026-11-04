@@ -29,9 +29,13 @@ updated local stack rather than a browser service key workaround.
 
 Start the app on `http://127.0.0.1:3000`. Email confirmation is enabled. Open the
 local mailbox at `http://127.0.0.1:54324`, sign up with a disposable address, and
-follow the confirmation email. The template calls `/auth/confirm` with
-`token_hash` and `type=email`; the handler fixes the destination to `/account`.
-Neither the template nor config accepts a user-controlled destination.
+follow the confirmation email in the browser used to sign up. The default
+Supabase email verifies through its Auth endpoint and redirects to the configured
+`/auth/confirm` Site URL with a one-time PKCE code. The handler exchanges it using
+the browser's verifier cookie and fixes the destination to `/account`.
+The optional `templates/confirmation.html` hash flow is also supported, but is
+not active. Hosted free projects using the default mail provider do not allow
+custom email templates, so no custom template or paid upgrade is needed here.
 
 Verify unconfirmed sign-in rejection, confirmation, login, session refresh,
 logout, and anonymous `/account` rejection in the browser. With two accounts,
@@ -105,10 +109,14 @@ authorized by these instructions.
 
 ## Verification status and references
 
-The implementation environment had neither Docker nor Supabase CLI on PATH.
-The migration and pgTAP suite were written and statically reviewed; no database
-or real email/Auth flow has been executed. Run the commands above before treating
-the Auth/RLS acceptance criteria as verified.
+On 2026-11-04, isolated GitHub Actions run
+[41795080227](https://github.com/Jeayeong-Hong/Orbi/actions/runs/41795080227)
+passed all 41 actual database tests and both desktop/mobile live Auth flows,
+including email confirmation and expired-session refresh. Windows Docker/WSL
+installation completed but host execution awaits a reboot. Hosted deployment
+status and separately authorized migration effects are in the
+[deployment record](../docs/work/2026-11-04-auth-deploy.md). Local CI success is
+separate from hosted email delivery and production verification.
 
 Official references: [CLI configuration](https://supabase.com/docs/guides/local-development/cli/config),
 [local email templates](https://supabase.com/docs/guides/local-development/customizing-email-templates),

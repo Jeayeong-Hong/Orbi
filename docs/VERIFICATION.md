@@ -3,8 +3,11 @@
 > 아래 bootstrap 기록은 당시 결과다. 2026-11-04 feature/auth 후속 구현 및
 > 현재 PC 검증은 [작업 기록](work/2026-11-04-auth.md)을 따른다. 인증 코드와
 > profiles migration/RLS/pgTAP 및 별도 live Auth Playwright가 추가됐다.
-> lint/typecheck/test(41개)/build와 기본 Playwright(12개)는 통과했으나
-> Docker/Supabase CLI가 없어 실제 Auth/RLS는 아직 실행 검증하지 못했다.
+> lint/typecheck/test(43개)/build와 기본 Playwright(12개)가 통과했다.
+> 이후 [격리 CI 41795080227](https://github.com/Jeayeong-Hong/Orbi/actions/runs/41795080227)에서
+> 실제 DB pgTAP 41개와 이메일 확인·로그인·프로필·만료 갱신·로그아웃
+> Playwright 2개도 통과했다. 원격 연결/배포 현황과 Windows 재부팅 필요 상태는
+> [배포 기록](work/2026-11-04-auth-deploy.md)을 따른다.
 
 검증일: 2026-11-03~04, Windows / Node 22.19.0 / pnpm 11.28.10. 현재 범위는 로컬 bootstrap이다. GitHub 생성·push와 원격 CI는 최종 승인 전이며 Supabase 원격 리소스는 변경하지 않았다.
 

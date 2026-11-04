@@ -7,12 +7,15 @@
 인증 응답에 private/no-store를 적용한다. 변경 작업은 writable cookie adapter를
 사용하고, 보호 페이지와 프로필 쓰기/로그아웃은 각각 서버에서 신원을 검증한다.
 프로필 조회/쓰기는 검증한 user_id로 제한하며 DB의 CRUD RLS를 함께 적용한다.
-확인 링크는 email 타입만 허용하고 성공 목적지를 `/account`로 고정한다.
+기본 확인메일의 PKCE code를 브라우저 verifier cookie로 교환하거나,
+선택적 template의 email token_hash를 검증한다. 두 입력이 섞이면 거부하며
+성공 목적지는 `/account`로 고정한다. 기본메일은 가입한 브라우저에서 확인한다.
 프로필은 가입 trigger 대신 본인이 계정 페이지에서 저장한다.
 스키마·격리 환경·복구·실제 검증 명령은 [로컬 Supabase 안내](../supabase/README.md),
 현재 PC의 검증 한계는 [작업 기록](work/2026-11-04-auth.md)에 있다.
 아래 초기 구조 설명에서 feature/auth 후속으로 남겼던 항목의 구현은 추가됐지만,
-실제 Auth/RLS 실행 검증은 아직 남아 있다.
+실제 Auth/RLS는 이후 격리 CI에서 pgTAP 41개/브라우저 2개를 통과했다.
+Hosted 배포와 이메일 전달 검증은 작업 기록에서 별도로 추적한다.
 
 ## 실행 구조
 

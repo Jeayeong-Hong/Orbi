@@ -5,10 +5,16 @@ import { getSupabaseConfig } from "@/layers/shared/config";
 
 export async function confirmEmail(request: Request) {
   const url = new URL(request.url);
+  const code = url.searchParams.get("code");
   const token_hash = url.searchParams.get("token_hash");
-  if (!token_hash || token_hash.length > 2048 || url.searchParams.get("type") !== "email" || !getSupabaseConfig()) redirect("/login?status=confirmation-failed");
+  const validCode = Boolean(code && code.length <= 2048 && !token_hash && !url.searchParams.has("type"));
+  const validHash = Boolean(!code && token_hash && token_hash.length <= 2048 && url.searchParams.get("type") === "email");
+  if ((!validCode && !validHash) || !getSupabaseConfig()) redirect("/login?status=confirmation-failed");
   const client = await createWritableSupabaseClient();
-  const { error } = await client.auth.verifyOtp({ token_hash, type: "email" });
+  // Default Supabase confirmation email uses PKCE; exchange requires the browser's verifier cookie.
+  const { error } = validCode && code
+    ? await client.auth.exchangeCodeForSession(code)
+    : await client.auth.verifyOtp({ token_hash: token_hash!, type: "email" });
   if (error) redirect("/login?status=confirmation-failed");
   redirect("/account");
 }

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn(), signOut: vi.fn(), verify: vi.fn(), upsert: vi.fn(), requireUser: vi.fn(), from: vi.fn(), config: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signIn: vi.fn(), signUp: vi.fn(), signOut: vi.fn(), verify: vi.fn(), exchange: vi.fn(), upsert: vi.fn(), requireUser: vi.fn(), from: vi.fn(), config: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/layers/shared/config", () => ({ getSupabaseConfig: mocks.config }));
 vi.mock("@/layers/shared/api/index.server", () => ({
   requireUser: mocks.requireUser,
   createServerSupabaseClient: vi.fn(),
-  createWritableSupabaseClient: async () => ({ auth: { signInWithPassword: mocks.signIn, signUp: mocks.signUp, signOut: mocks.signOut, verifyOtp: mocks.verify }, from: mocks.from }),
+  createWritableSupabaseClient: async () => ({ auth: { signInWithPassword: mocks.signIn, signUp: mocks.signUp, signOut: mocks.signOut, verifyOtp: mocks.verify, exchangeCodeForSession: mocks.exchange }, from: mocks.from }),
 }));
 import { login, signup, logout, saveProfile, confirmEmail } from "@/layers/_pages/auth/index.server";
 
@@ -17,7 +17,7 @@ describe("auth server entries (SDK mocked)", () => {
   beforeEach(() => {
     mocks.config.mockReturnValue({});
     mocks.requireUser.mockResolvedValue({ id: "verified-owner" });
-    for (const method of [mocks.signIn, mocks.signUp, mocks.signOut, mocks.verify, mocks.upsert]) method.mockResolvedValue({ error: null });
+    for (const method of [mocks.signIn, mocks.signUp, mocks.signOut, mocks.verify, mocks.exchange, mocks.upsert]) method.mockResolvedValue({ error: null });
     mocks.from.mockReturnValue({ upsert: mocks.upsert });
   });
   it("rejects invalid input before contacting auth", async () => {
@@ -59,6 +59,18 @@ describe("auth server entries (SDK mocked)", () => {
   it("rejects confirmation types other than email", async () => {
     await expect(confirmEmail(new Request("http://localhost/auth/confirm?token_hash=abc&type=recovery"))).rejects.toThrow("status=confirmation-failed");
     expect(mocks.verify).not.toHaveBeenCalled();
+  });
+  it("exchanges default-email PKCE codes without accepting a redirect destination", async () => {
+    await expect(confirmEmail(new Request("http://localhost/auth/confirm?code=once&next=https://evil.example"))).rejects.toThrow("REDIRECT:/account");
+    expect(mocks.exchange).toHaveBeenCalledWith("once");
+    expect(mocks.verify).not.toHaveBeenCalled();
+  });
+  it("rejects expired PKCE codes and ambiguous confirmation inputs", async () => {
+    mocks.exchange.mockResolvedValue({ error: {} });
+    await expect(confirmEmail(new Request("http://localhost/auth/confirm?code=expired"))).rejects.toThrow("status=confirmation-failed");
+    mocks.exchange.mockClear();
+    await expect(confirmEmail(new Request("http://localhost/auth/confirm?code=once&token_hash=hash&type=email"))).rejects.toThrow("status=confirmation-failed");
+    expect(mocks.exchange).not.toHaveBeenCalled();
   });
   it("verifies the hash and ignores arbitrary redirect URLs", async () => {
     await expect(confirmEmail(new Request("http://localhost/auth/confirm?token_hash=abc&type=email&next=https://evil.example"))).rejects.toThrow("REDIRECT:/account");
