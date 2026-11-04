@@ -1,6 +1,7 @@
 name: Isolated Auth and RLS
 
 on:
+  workflow_dispatch:
   push:
     branches: [feature/auth]
   pull_request:
