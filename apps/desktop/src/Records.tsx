@@ -1,0 +1,169 @@
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { offsetDate, progress, weekDates } from './model';
+import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
+
+const calendarStates = [
+  { id: 'empty', label: '일정 없음' },
+  { id: 'missed', label: '미완료' },
+  { id: 'partial', label: '일부 완료' },
+  { id: 'complete', label: '모두 완료' },
+] as const;
+
+function monthStart(year: number, month: number) {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-01`;
+}
+
+function percentage(completed: number, total: number) {
+  return total === 0 ? null : Math.round(completed * 100 / total);
+}
+
+export function Records({ data, today, openDate, initiallyAnnual }: Pick<PlannerViewProps, 'data' | 'today'> & {
+  openDate: (date: string) => void;
+  initiallyAnnual: boolean;
+}) {
+  const currentYear = Number(today.slice(0, 4));
+  const [period, setPeriod] = useState({ year: currentYear, month: Number(today.slice(5, 7)) });
+  const [view, setView] = useState<'month' | 'year'>(initiallyAnnual ? 'year' : 'month');
+  const { year, month } = period;
+
+  const summaries = Array.from({ length: 12 }, (_, index) => {
+    const month = index + 1;
+    const start = monthStart(year, month);
+    const next = month === 12 ? monthStart(year + 1, 1) : monthStart(year, month + 1);
+    return { month, start, ...progress(data, start, offsetDate(next, -1), today) };
+  });
+  const selected = summaries[month - 1];
+  if (!selected) return null;
+
+  const annual = summaries.reduce((total, summary) => ({
+    scheduled: total.scheduled + summary.scheduled,
+    completed: total.completed + summary.completed,
+    taskTotal: total.taskTotal + summary.taskTotal,
+    taskCompleted: total.taskCompleted + summary.taskCompleted,
+  }), { scheduled: 0, completed: 0, taskTotal: 0, taskCompleted: 0 });
+
+  const firstWeekOffset = weekDates(selected.start).indexOf(selected.start);
+  const calendar = [ ...Array<undefined>(firstWeekOffset).fill(undefined), ...selected.days ];
+  const weeks = Array.from({ length: Math.ceil(calendar.length / 7) }, (_, index) => calendar.slice(index * 7, index * 7 + 7));
+
+  const calendarPanel = (
+        <section key="month" className="orbi-panel" aria-labelledby="orbi-month-title">
+          <div className="orbi-panel-heading">
+            <h2 id="orbi-month-title"><CalendarDays aria-hidden="true" />{year}년 {month}월</h2>
+            <span className="orbi-panel-meta">루틴 달력</span>
+          </div>
+          <div className="orbi-metrics">
+            <Metric label="루틴 달성률" completed={selected.completed} total={selected.scheduled} />
+            <Metric label="할 일 완료율" completed={selected.taskCompleted} total={selected.taskTotal} />
+          </div>
+          <table className="orbi-calendar">
+            <caption className="orbi-sr-only">{year}년 {month}월의 일별 루틴 기록</caption>
+            <thead><tr>{weekdays.map((day) => <th key={day} scope="col">{day}</th>)}</tr></thead>
+            <tbody>
+              {weeks.map((week, weekIndex) => (
+                <tr key={weekIndex}>
+                  {weekdays.map((weekday, dayIndex) => {
+                    const day = week[dayIndex];
+                    if (!day) return <td key={weekday} />;
+                    const future = day.date > today;
+                    let state: (typeof calendarStates)[number] = calendarStates[0];
+                    if (day.scheduled > 0) {
+                      if (day.completed === 0) state = calendarStates[1];
+                      else if (day.completed === day.scheduled) state = calendarStates[3];
+                      else state = calendarStates[2];
+                    }
+
+                    return (
+                      <td key={weekday}>
+                        <button type="button" className="orbi-calendar-day orbi-calendar-button" data-future={future} disabled={future} onClick={() => openDate(day.date)}>
+                          <time dateTime={day.date} aria-hidden="true">{Number(day.date.slice(8))}</time>
+                          {!future && <span className="orbi-calendar-mark" data-state={state.id} aria-hidden="true" />}
+                          <span className="orbi-sr-only">{formatDate(day.date, true)} {future ? '미래 날짜' : `${state.label}${day.scheduled > 0 ? `, ${day.scheduled}회 중 ${day.completed}회 완료` : ''}`}</span>
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="orbi-list orbi-calendar-legend">
+            {calendarStates.map(({ id, label }) => <li key={id}><span className="orbi-calendar-mark" data-state={id} aria-hidden="true" />{label}</li>)}
+          </ul>
+        </section>
+  );
+  const yearPanel = (
+        <section key="year" className="orbi-panel" aria-labelledby="orbi-year-title">
+          <div className="orbi-panel-heading">
+            <h2 id="orbi-year-title"><ChartNoAxesColumnIncreasing aria-hidden="true" />{year}년 한눈에</h2>
+          </div>
+          <div className="orbi-metrics">
+            <Metric label="연간 루틴 달성률" completed={annual.completed} total={annual.scheduled} />
+            <Metric label="연간 할 일 완료율" completed={annual.taskCompleted} total={annual.taskTotal} />
+          </div>
+          <div className="orbi-year-chart" role="group" aria-label="월별 루틴 달성률과 달력 월 선택">
+            {summaries.map((summary) => {
+              const rate = percentage(summary.completed, summary.scheduled);
+              return (
+                <button
+                  type="button"
+                  key={summary.month}
+                  className="orbi-year-month"
+                  aria-pressed={summary.month === month}
+                  aria-label={`${summary.month}월, ${rate === null ? '루틴 일정 없음' : `루틴 달성률 ${rate}%`}`}
+                  title={rate === null ? `${summary.month}월 · 일정 없음` : `${summary.month}월 · ${rate}%`}
+                  onClick={() => {
+                    setPeriod({ year, month: summary.month });
+                    setView('month');
+                  }}
+                >
+                  <span className="orbi-year-bar" aria-hidden="true">
+                    <span style={{ height: `${rate ?? 0}%` }} data-empty={rate === null} />
+                  </span>
+                  <span>{summary.month}월</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+  );
+
+  return (
+    <>
+      <header className="orbi-page-header orbi-period-header">
+        <h1>달성 기록</h1>
+        <div className="orbi-record-controls">
+          <div className="orbi-period orbi-record-modes" role="group" aria-label="기록 보기">
+            <button className="orbi-day-option" type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>월간</button>
+            <button className="orbi-day-option" type="button" aria-pressed={view === 'year'} onClick={() => setView('year')}>{year === currentYear ? '올해' : '연간'}</button>
+          </div>
+          <div className="orbi-period" role="group" aria-label="기록 연도 선택">
+            <button className="orbi-icon" type="button" aria-label="이전 해" onClick={() => setPeriod({ year: year - 1, month })}>
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <span aria-live="polite">{year}년</span>
+            <button className="orbi-icon" type="button" aria-label="다음 해" disabled={year >= currentYear} onClick={() => setPeriod({ year: year + 1, month })}>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="orbi-records-layout">
+        {view === 'month' ? [calendarPanel, yearPanel] : [yearPanel, calendarPanel]}
+      </div>
+    </>
+  );
+}
+
+function Metric({ label, completed, total }: { label: string; completed: number; total: number }) {
+  const rate = percentage(completed, total);
+
+  return (
+    <div className="orbi-metric">
+      <span>{label}</span>
+      <strong aria-label={rate === null ? '기록 없음' : undefined}>{rate === null ? '—' : <>{rate}<small>%</small></>}</strong>
+      <span>{completed} / {total} 완료</span>
+    </div>
+  );
+}

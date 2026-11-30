@@ -1,0 +1,398 @@
+import {
+  Archive, ArrowDownRight, CalendarDays, Check, ChevronLeft, ChevronRight, Flag,
+  History, ListChecks, NotebookPen, Pin, Plus, Repeat, Trash2,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart } from './model';
+import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
+
+type DayProps = PlannerViewProps & { date: string };
+
+export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
+  draftKey: string;
+  selectDate: (date: string) => void;
+}) {
+  const { today } = props;
+  const days = weekDates(date);
+  const isToday = date === today;
+  const currentWeek = weekStart(date) === weekStart(today);
+  const nextWeekDate = offsetDate(date, 7);
+
+  return (
+    <>
+      <header className="orbi-page-header orbi-today-header">
+        <div>
+          <p className="orbi-page-context"><CalendarDays size={15} aria-hidden="true" />{formatDate(date, true)}</p>
+          <h1>{isToday ? '오늘' : formatDate(date)}</h1>
+          {!isToday && <button className="orbi-text-button" type="button" onClick={() => selectDate(today)}>오늘로 돌아가기</button>}
+        </div>
+        <div className="orbi-date-strip" role="group" aria-label="주간 날짜 선택">
+          <button className="orbi-icon" type="button" aria-label="이전 주" title="이전 주" onClick={() => selectDate(offsetDate(date, -7))}>
+            <ChevronLeft size={17} aria-hidden="true" />
+          </button>
+          {days.map((day, index) => (
+            <button
+              key={day}
+              className="orbi-date-tile"
+              type="button"
+              aria-label={formatDate(day, true)}
+              aria-current={day === today ? 'date' : undefined}
+              aria-pressed={day === date}
+              disabled={day > today}
+              onClick={() => selectDate(day)}
+            >
+              <span>{weekdays[index]}</span>
+              <strong>{Number(day.slice(8))}</strong>
+            </button>
+          ))}
+          <button
+            className="orbi-icon"
+            type="button"
+            aria-label="다음 주"
+            title="다음 주"
+            disabled={currentWeek}
+            onClick={() => selectDate(nextWeekDate > today ? today : nextWeekDate)}
+          >
+            <ChevronRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+      <div className="orbi-dashboard">
+        <div className="orbi-dashboard-primary">
+          <Checklist key={draftKey} {...props} date={date} />
+          <Routines {...props} days={days} currentWeek={currentWeek} />
+        </div>
+        <div className="orbi-dashboard-secondary">
+          <Yesterday {...props} date={date} />
+          <Notes key={draftKey} {...props} date={date} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Checklist({ data, date, saving, save }: DayProps) {
+  const [title, setTitle] = useState('');
+  const tasks = data.tasks.filter((task) => task.date === date)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const completed = tasks.filter((task) => task.completed).length;
+
+  async function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || saving) return;
+    const task = { id: crypto.randomUUID(), title: title.trim(), date, completed: false, pinned: false };
+    if (await save({ ...data, tasks: [...data.tasks, task] })) {
+      setTitle((current) => current === title ? '' : current);
+    }
+  }
+
+  return (
+    <section className="orbi-panel orbi-checklist" aria-labelledby="orbi-checklist-title">
+      <div className="orbi-panel-heading">
+        <h2 id="orbi-checklist-title"><ListChecks aria-hidden="true" />할 일</h2>
+        <span className="orbi-count" aria-label={`할 일 ${tasks.length}개 중 ${completed}개 완료`}>{completed} / {tasks.length}</span>
+      </div>
+      <div className="orbi-task-content">
+        {tasks.length === 0 ? (
+          <div className="orbi-empty orbi-checklist-empty">
+            <span className="orbi-empty-mark"><ListChecks size={22} strokeWidth={1.5} aria-hidden="true" /></span>
+            <p>아직 할 일이 없어요</p>
+            <span>아래에 첫 할 일을 적어 보세요.</span>
+          </div>
+        ) : (
+          <ul className="orbi-list orbi-task-list">
+            {tasks.map((task) => (
+              <li key={task.id} className="orbi-task-row">
+                <label className="orbi-task-label" data-completed={task.completed}>
+                  <input
+                    type="checkbox"
+                    className="orbi-check"
+                    checked={task.completed}
+                    aria-disabled={saving}
+                    onChange={(event) => {
+                      if (saving) return;
+                      const completed = event.currentTarget.checked;
+                      void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, completed } : item) });
+                    }}
+                  />
+                  <span>{task.title}</span>
+                </label>
+                <button
+                  className="orbi-icon"
+                  type="button"
+                  aria-label={`${task.title} 고정`}
+                  aria-pressed={task.pinned}
+                  aria-disabled={saving}
+                  title={task.pinned ? '고정 해제' : '고정'}
+                  onClick={() => void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, pinned: !item.pinned } : item) })}
+                >
+                  <Pin size={15} aria-hidden="true" />
+                </button>
+                <button
+                  className="orbi-icon"
+                  type="button"
+                  aria-label={`${task.title} 삭제`}
+                  aria-disabled={saving}
+                  title="삭제"
+                  onClick={() => void save({ ...data, tasks: data.tasks.filter((item) => item.id !== task.id) })}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <form className="orbi-inline-form orbi-task-form" onSubmit={addTask}>
+        <Plus size={18} aria-hidden="true" />
+        <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="새 할 일" placeholder="새 할 일" maxLength={240} required />
+        <button className="orbi-button" type="submit" aria-disabled={saving}>추가</button>
+      </form>
+    </section>
+  );
+}
+
+function Yesterday({ data, date, today, saving, save }: DayProps) {
+  const yesterday = offsetDate(date, -1);
+  const tasks = data.tasks.filter((task) => task.date === yesterday);
+  const lastNote = data.notes.filter((note) => note.date === yesterday).at(-1);
+  const carriedIds = new Set(data.tasks.filter((task) => task.date === date).map((task) => task.carriedFrom));
+  const groups = [
+    { label: '미완료', tasks: tasks.filter((task) => !task.completed) },
+    { label: '완료', tasks: tasks.filter((task) => task.completed) },
+  ];
+
+  return (
+    <section className="orbi-panel" aria-labelledby="orbi-yesterday-title">
+      <div className="orbi-panel-heading">
+        <h2 id="orbi-yesterday-title"><History aria-hidden="true" />{date === today ? '어제 기록' : '전날 기록'}</h2>
+        <time className="orbi-panel-meta" dateTime={yesterday}>{formatDate(yesterday)}</time>
+      </div>
+      {tasks.length === 0 ? (
+        <p className="orbi-quiet-empty">남겨진 할 일이 없어요.</p>
+      ) : groups.map((group) => (
+        <div key={group.label} className="orbi-task-group">
+          <h3>{group.label} <span>{group.tasks.length}</span></h3>
+          <ul className="orbi-list">
+            {group.tasks.map((task) => (
+              <li key={task.id} className="orbi-yesterday-row" data-completed={task.completed}>
+                {task.completed && <Check size={15} aria-hidden="true" />}
+                <span>{task.title}</span>
+                {!task.completed && (carriedIds.has(task.id) ? (
+                  <span className="orbi-carried">이월됨</span>
+                ) : (
+                  <button
+                    className="orbi-subtle-button"
+                    type="button"
+                    aria-disabled={saving}
+                    aria-label={`${task.title} ${formatDate(date)}로 이월`}
+                    onClick={() => void save(carryTask(data, task.id, date))}
+                  >
+                    이월 <ArrowDownRight size={13} aria-hidden="true" />
+                  </button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {lastNote && <div className="orbi-task-group">
+        <h3>마지막 메모</h3>
+        <p className="orbi-yesterday-note">{lastNote.text}</p>
+      </div>}
+    </section>
+  );
+}
+
+const emptyNote = { text: '', forReview: false };
+
+function Notes({ data, date, saving, save }: DayProps) {
+  const [draft, setDraft] = useState(emptyNote);
+  const notes = data.notes.filter((note) => note.date === date);
+
+  async function addNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.text.trim() || saving) return;
+    const note = { ...draft, id: crypto.randomUUID(), text: draft.text.trim(), date };
+    if (await save({ ...data, notes: [...data.notes, note] })) {
+      setDraft((current) => current === draft ? emptyNote : current);
+    }
+  }
+
+  return (
+    <section className="orbi-panel" aria-labelledby="orbi-notes-title">
+      <div className="orbi-panel-heading">
+        <h2 id="orbi-notes-title"><NotebookPen aria-hidden="true" />한 줄 메모</h2>
+      </div>
+      {notes.length === 0 ? (
+        <p className="orbi-quiet-empty">기억해 둘 일을 한 줄로 남겨 보세요.</p>
+      ) : (
+        <ul className="orbi-list orbi-note-list">
+          {notes.map((note) => (
+            <li className="orbi-note-row" key={note.id}>
+              <span>{note.text}</span>
+              <button
+                className="orbi-icon orbi-flag"
+                type="button"
+                aria-label={`${note.text} 주간 회고에 표시`}
+                aria-pressed={note.forReview}
+                aria-disabled={saving}
+                title={note.forReview ? '주간 회고 표시 해제' : '주간 회고에 표시'}
+                onClick={() => void save({ ...data, notes: data.notes.map((item) => item.id === note.id ? { ...item, forReview: !item.forReview } : item) })}
+              >
+                <Flag size={16} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="orbi-inline-form orbi-note-form" onSubmit={addNote}>
+        <input value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} aria-label="새 한 줄 메모" placeholder="한 줄 남기기" maxLength={2000} required />
+        <button
+          className="orbi-icon orbi-flag"
+          type="button"
+          aria-pressed={draft.forReview}
+          aria-label="새 메모를 주간 회고에 표시"
+          title="주간 회고에 표시"
+          onClick={() => setDraft({ ...draft, forReview: !draft.forReview })}
+        >
+          <Flag size={16} aria-hidden="true" />
+        </button>
+        <button className="orbi-button" type="submit" aria-disabled={saving}>저장</button>
+      </form>
+    </section>
+  );
+}
+
+function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewProps & {
+  days: string[];
+  currentWeek: boolean;
+}) {
+  const [adding, setAdding] = useState(false);
+  const routines = data.routines.filter((routine) => (
+    days.some((day) => isScheduled(routine, day)) ||
+    (currentWeek && routine.startsOn <= today && !routine.endsOn)
+  ));
+  const completed = new Set(data.completions.map(({ routineId, date }) => `${routineId}/${date}`));
+
+  return (
+    <section className="orbi-panel" aria-labelledby="orbi-routines-title">
+      <div className="orbi-panel-heading">
+        <h2 id="orbi-routines-title"><Repeat aria-hidden="true" />주간 루틴</h2>
+        {currentWeek && (
+          <button
+            className="orbi-subtle-button"
+            type="button"
+            aria-expanded={adding}
+            aria-controls={adding ? 'orbi-routine-form' : undefined}
+            onClick={() => setAdding((open) => !open)}
+          >
+            {adding ? '닫기' : <><Plus size={14} aria-hidden="true" />루틴 추가</>}
+          </button>
+        )}
+      </div>
+      {currentWeek && adding && <RoutineForm data={data} today={today} saving={saving} save={save} close={() => setAdding(false)} />}
+      <div className="orbi-table-wrap">
+        <table className="orbi-routine-table">
+          <caption className="orbi-sr-only">월요일부터 일요일까지의 루틴 완료 상태</caption>
+          <thead>
+            <tr>
+              <th scope="col">루틴</th>
+              {days.map((day, index) => <th scope="col" key={day} data-current={day === today}>{weekdays[index]}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {routines.length === 0 && <tr><td className="orbi-routine-empty" colSpan={8}>이 주에 예정된 루틴이 없어요.</td></tr>}
+            {routines.map((routine) => (
+              <tr key={routine.id}>
+                <th scope="row">
+                  <span className="orbi-routine-name">
+                    <span>{routine.title}</span>
+                    {currentWeek && routine.startsOn <= today && !routine.endsOn && (
+                      <button
+                        className="orbi-icon"
+                        type="button"
+                        aria-label={`${routine.title} 루틴 종료`}
+                        aria-disabled={saving}
+                        title="루틴 종료"
+                        onClick={() => void save({
+                          ...data,
+                          routines: data.routines.map((item) => item.id === routine.id ? { ...item, endsOn: offsetDate(today, 1) } : item),
+                        })}
+                      >
+                        <Archive size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                </th>
+                {days.map((day) => {
+                  const done = completed.has(`${routine.id}/${day}`);
+                  return (
+                    <td key={day}>
+                      {!isScheduled(routine, day) ? (
+                        <span className="orbi-routine-dash"><span className="orbi-sr-only">일정 없음</span></span>
+                      ) : (
+                        <button
+                          className="orbi-routine-cell"
+                          type="button"
+                          title={day > today ? '예정' : done ? '완료 해제' : '완료 표시'}
+                          aria-label={`${routine.title} ${formatDate(day, true)} 완료`}
+                          aria-pressed={done}
+                          aria-disabled={saving || undefined}
+                          disabled={day > today}
+                          onClick={() => void save(toggleCompletion(data, routine.id, day, today))}
+                        >
+                          {done && <Check size={14} aria-hidden="true" />}
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+const allWeekdays = [1, 2, 3, 4, 5, 6, 7];
+
+function RoutineForm({ data, today, saving, save, close }: PlannerViewProps & { close: () => void }) {
+  const [title, setTitle] = useState('');
+  const [selected, select] = useState(allWeekdays);
+
+  async function addRoutine(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim() || selected.length === 0 || saving) return;
+    const routine = { id: crypto.randomUUID(), title: title.trim(), startsOn: today, weekdays: selected };
+    if (await save({ ...data, routines: [...data.routines, routine] })) close();
+  }
+
+  return (
+    <form className="orbi-routine-form" id="orbi-routine-form" onSubmit={addRoutine}>
+      <fieldset disabled={saving}>
+        <div className="orbi-inline-form">
+          <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="루틴 이름" placeholder="루틴 이름" maxLength={240} required />
+          <button className="orbi-button" type="submit" disabled={selected.length === 0}>만들기</button>
+        </div>
+        <div className="orbi-weekday-picker" role="group" aria-label="반복 요일">
+          <button className="orbi-day-option" type="button" aria-pressed={selected.length === 7} onClick={() => select(allWeekdays)}>매일</button>
+          {allWeekdays.map((day, index) => (
+            <button
+              key={day}
+              className="orbi-day-option"
+              type="button"
+              aria-pressed={selected.includes(day)}
+              aria-label={`${weekdays[index]}요일`}
+              onClick={() => select((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort((a, b) => a - b))}
+            >
+              {weekdays[index]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </form>
+  );
+}

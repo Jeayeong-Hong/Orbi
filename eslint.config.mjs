@@ -8,15 +8,28 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   {
+    files: ["**/*.{ts,tsx}"],
     settings: {
       next: { rootDir: fileURLToPath(new URL("./apps/web/", import.meta.url)) },
-      "import/resolver": { typescript: { project: ["apps/web/tsconfig.json", "packages/ui/tsconfig.json"] } }
+      "import/resolver": { typescript: { project: ["apps/web/tsconfig.json", "apps/desktop/tsconfig.json", "packages/ui/tsconfig.json"] } }
     },
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "import/no-cycle": "error",
       "import/no-self-import": "error"
     }
+  },
+  {
+    files: ["apps/desktop/**/*.{ts,tsx,cjs,mjs}"],
+    rules: { "@next/next/no-html-link-for-pages": "off" }
+  },
+  {
+    files: ["apps/desktop/**/*.{cjs,mjs}"],
+    languageOptions: {
+      globals: { __dirname: "readonly", Buffer: "readonly", console: "readonly", module: "readonly",
+        process: "readonly", require: "readonly", structuredClone: "readonly" }
+    },
+    rules: { "no-undef": "error", "no-unused-vars": "error", "@typescript-eslint/no-require-imports": "off" }
   },
   {
     files: ["packages/ui/**/*.{ts,tsx}"],

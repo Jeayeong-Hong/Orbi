@@ -1,0 +1,58 @@
+.orbi-startup {
+  display: grid;
+  min-height: 75vh;
+  place-items: center;
+  font: 700 44px system-ui, sans-serif;
+}
+
+.orbi-storage {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px max(24px, calc((100vw - 1260px) / 2)) 14px;
+  color: #565656;
+  font: 12px system-ui, sans-serif;
+}
+
+.orbi-storage button {
+  border: 0;
+  padding: 5px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #424242;
+  background: transparent;
+}
+
+.orbi-storage button:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 3px;
+}
+
+.orbi-achievement-summary {
+  margin-top: 18px;
+}
+
+.orbi-achievement-summary .orbi-panel-heading {
+  flex-wrap: wrap;
+}
+
+.orbi-yesterday-note {
+  overflow-wrap: anywhere;
+}
+
+.orbi-calendar-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.orbi-calendar-button:hover:enabled {
+  background: #f0f0f0;
+}
+
+.orbi-calendar-button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
