@@ -84,7 +84,7 @@ export default function App({ data, commit }: {
       <aside className="orbi-rail">
         <div className="orbi-brand" aria-label="Orbi">
           <span className="orbi-brand-mark"><Orbit size={20} aria-hidden="true" /></span>
-          {expanded && <span className="orbi-rail-label" aria-hidden="true">Orbi</span>}
+          <span className="orbi-rail-label" aria-hidden="true">Orbi</span>
         </div>
         <nav id="orbi-navigation" className="orbi-nav" aria-label="주 메뉴">
           {destinations.map(({ id, label, icon: Icon }) => (
@@ -98,7 +98,7 @@ export default function App({ data, commit }: {
               onClick={() => navigate(id)}
             >
               <Icon size={19} aria-hidden="true" />
-              {expanded && <span className="orbi-rail-label">{label}</span>}
+              <span className="orbi-rail-label" aria-hidden="true">{label}</span>
             </button>
           ))}
         </nav>
@@ -112,20 +112,22 @@ export default function App({ data, commit }: {
           onClick={() => setExpanded((open) => !open)}
         >
           {expanded ? <PanelLeftClose size={19} aria-hidden="true" /> : <PanelLeft size={19} aria-hidden="true" />}
-          {expanded && <span className="orbi-rail-label">메뉴 접기</span>}
+          <span className="orbi-rail-label" aria-hidden="true">메뉴 접기</span>
         </button>
       </aside>
       <main id="orbi-main" className="orbi-main" ref={main} tabIndex={-1}>
-        {saveError && <p className="orbi-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
-        {screen === 'today' && <>
-          <Dashboard {...viewProps} date={date} draftKey={historicalDate ?? 'today'} selectDate={selectDate} />
-          <AchievementSummary data={data} today={today} open={(annual) => {
-            setAnnualRecords(annual);
-            navigate('records');
-          }} />
-        </>}
-        {screen === 'review' && <WeeklyReview {...viewProps} />}
-        {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
+        {saveError && <p className="orbi-save-error orbi-motion-region" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
+        <div className="orbi-screen" data-screen={screen} key={screen}>
+          {screen === 'today' && <>
+            <Dashboard {...viewProps} date={date} draftKey={historicalDate ?? 'today'} selectDate={selectDate} />
+            <AchievementSummary data={data} today={today} open={(annual) => {
+              setAnnualRecords(annual);
+              navigate('records');
+            }} />
+          </>}
+          {screen === 'review' && <WeeklyReview {...viewProps} />}
+          {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
+        </div>
       </main>
     </div>
   );

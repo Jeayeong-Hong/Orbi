@@ -2,8 +2,9 @@ import {
   Archive, ArrowDownRight, CalendarDays, Check, ChevronLeft, ChevronRight, Flag,
   History, ListChecks, NotebookPen, Pin, Plus, Repeat, Trash2,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart } from './model';
+import { useRef, useState, type FormEvent } from 'react';
+import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart, type Task } from './model';
+import { allowsMotion, collapseRow, useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
 type DayProps = PlannerViewProps & { date: string };
@@ -21,7 +22,7 @@ export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
   return (
     <>
       <header className="orbi-page-header orbi-today-header">
-        <div>
+        <div className="orbi-motion-region" key={date}>
           <p className="orbi-page-context"><CalendarDays size={15} aria-hidden="true" />{formatDate(date, true)}</p>
           <h1>{isToday ? '오늘' : formatDate(date)}</h1>
           {!isToday && <button className="orbi-text-button" type="button" onClick={() => selectDate(today)}>오늘로 돌아가기</button>}
@@ -63,7 +64,7 @@ export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
           <Routines {...props} days={days} currentWeek={currentWeek} />
         </div>
         <div className="orbi-dashboard-secondary">
-          <Yesterday {...props} date={date} />
+          <Yesterday key={`previous-${date}`} {...props} date={date} />
           <Notes key={draftKey} {...props} date={date} />
         </div>
       </div>
@@ -73,9 +74,16 @@ export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
 
 function Checklist({ data, date, saving, save }: DayProps) {
   const [title, setTitle] = useState('');
+  const [leaving, setLeaving] = useState<{ task: Task; index: number } | null>(null);
+  const taskInput = useRef<HTMLInputElement>(null);
+  const [taskList, captureTaskPositions] = useReorderMotion<HTMLUListElement>();
   const tasks = data.tasks.filter((task) => task.date === date)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const completed = tasks.filter((task) => task.completed).length;
+  const visibleTasks = [...tasks];
+  if (leaving?.task.date === date && !tasks.some((task) => task.id === leaving.task.id)) {
+    visibleTasks.splice(leaving.index, 0, leaving.task);
+  }
 
   async function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,23 +94,54 @@ function Checklist({ data, date, saving, save }: DayProps) {
     }
   }
 
+  async function removeTask(task: Task, index: number, row: HTMLElement | null) {
+    if (saving || leaving) return;
+    const next = { ...data, tasks: data.tasks.filter((item) => item.id !== task.id) };
+    if (row?.contains(document.activeElement)) {
+      const nextControl = row.nextElementSibling?.querySelector<HTMLInputElement>(".orbi-check")
+        ?? row.previousElementSibling?.querySelector<HTMLInputElement>(".orbi-check")
+        ?? taskInput.current;
+      nextControl?.focus();
+    }
+    if (!row || !allowsMotion()) {
+      await save(next);
+      return;
+    }
+
+    const animation = collapseRow(row);
+    const finished = animation.finished.catch(() => undefined);
+    setLeaving({ task, index });
+    try {
+      if (await save(next)) await finished;
+      else animation.cancel();
+    } finally {
+      setLeaving(null);
+    }
+  }
+
   return (
-    <section className="orbi-panel orbi-checklist" aria-labelledby="orbi-checklist-title">
+    <section className="orbi-panel orbi-checklist orbi-motion-region" aria-labelledby="orbi-checklist-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-checklist-title"><ListChecks aria-hidden="true" />할 일</h2>
         <span className="orbi-count" aria-label={`할 일 ${tasks.length}개 중 ${completed}개 완료`}>{completed} / {tasks.length}</span>
       </div>
       <div className="orbi-task-content">
-        {tasks.length === 0 ? (
-          <div className="orbi-empty orbi-checklist-empty">
+        {visibleTasks.length === 0 ? (
+          <div className="orbi-empty orbi-checklist-empty orbi-motion-region">
             <span className="orbi-empty-mark"><ListChecks size={22} strokeWidth={1.5} aria-hidden="true" /></span>
             <p>아직 할 일이 없어요</p>
             <span>아래에 첫 할 일을 적어 보세요.</span>
           </div>
         ) : (
-          <ul className="orbi-list orbi-task-list">
-            {tasks.map((task) => (
-              <li key={task.id} className="orbi-task-row">
+          <ul className="orbi-list orbi-task-list" ref={taskList}>
+            {visibleTasks.map((task, index) => (
+              <li
+                key={task.id}
+                className="orbi-task-row orbi-motion-item"
+                data-motion-position={task.id}
+                data-exiting={leaving?.task.id === task.id || undefined}
+                inert={leaving?.task.id === task.id}
+              >
                 <label className="orbi-task-label" data-completed={task.completed}>
                   <input
                     type="checkbox"
@@ -124,7 +163,11 @@ function Checklist({ data, date, saving, save }: DayProps) {
                   aria-pressed={task.pinned}
                   aria-disabled={saving}
                   title={task.pinned ? '고정 해제' : '고정'}
-                  onClick={() => void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, pinned: !item.pinned } : item) })}
+                  onClick={() => {
+                    if (saving) return;
+                    if (!leaving) captureTaskPositions();
+                    void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, pinned: !item.pinned } : item) });
+                  }}
                 >
                   <Pin size={15} aria-hidden="true" />
                 </button>
@@ -132,9 +175,9 @@ function Checklist({ data, date, saving, save }: DayProps) {
                   className="orbi-icon"
                   type="button"
                   aria-label={`${task.title} 삭제`}
-                  aria-disabled={saving}
+                  aria-disabled={saving || Boolean(leaving)}
                   title="삭제"
-                  onClick={() => void save({ ...data, tasks: data.tasks.filter((item) => item.id !== task.id) })}
+                  onClick={(event) => void removeTask(task, index, event.currentTarget.closest<HTMLElement>('.orbi-task-row'))}
                 >
                   <Trash2 size={15} aria-hidden="true" />
                 </button>
@@ -145,7 +188,7 @@ function Checklist({ data, date, saving, save }: DayProps) {
       </div>
       <form className="orbi-inline-form orbi-task-form" onSubmit={addTask}>
         <Plus size={18} aria-hidden="true" />
-        <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="새 할 일" placeholder="새 할 일" maxLength={240} required />
+        <input ref={taskInput} value={title} onChange={(event) => setTitle(event.target.value)} aria-label="새 할 일" placeholder="새 할 일" maxLength={240} required />
         <button className="orbi-button" type="submit" aria-disabled={saving}>추가</button>
       </form>
     </section>
@@ -163,7 +206,7 @@ function Yesterday({ data, date, today, saving, save }: DayProps) {
   ];
 
   return (
-    <section className="orbi-panel" aria-labelledby="orbi-yesterday-title">
+    <section className="orbi-panel orbi-motion-region" aria-labelledby="orbi-yesterday-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-yesterday-title"><History aria-hidden="true" />{date === today ? '어제 기록' : '전날 기록'}</h2>
         <time className="orbi-panel-meta" dateTime={yesterday}>{formatDate(yesterday)}</time>
@@ -220,7 +263,7 @@ function Notes({ data, date, saving, save }: DayProps) {
   }
 
   return (
-    <section className="orbi-panel" aria-labelledby="orbi-notes-title">
+    <section className="orbi-panel orbi-motion-region" aria-labelledby="orbi-notes-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-notes-title"><NotebookPen aria-hidden="true" />한 줄 메모</h2>
       </div>
@@ -229,7 +272,7 @@ function Notes({ data, date, saving, save }: DayProps) {
       ) : (
         <ul className="orbi-list orbi-note-list">
           {notes.map((note) => (
-            <li className="orbi-note-row" key={note.id}>
+            <li className="orbi-note-row orbi-motion-item" key={note.id}>
               <span>{note.text}</span>
               <button
                 className="orbi-icon orbi-flag"
@@ -269,6 +312,10 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
   currentWeek: boolean;
 }) {
   const [adding, setAdding] = useState(false);
+  const [formVersion, setFormVersion] = useState(0);
+  const latestForm = useRef(0);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const formWrap = useRef<HTMLDivElement>(null);
   const routines = data.routines.filter((routine) => (
     days.some((day) => isScheduled(routine, day)) ||
     (currentWeek && routine.startsOn <= today && !routine.endsOn)
@@ -284,15 +331,30 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
             className="orbi-subtle-button"
             type="button"
             aria-expanded={adding}
-            aria-controls={adding ? 'orbi-routine-form' : undefined}
-            onClick={() => setAdding((open) => !open)}
+            aria-controls="orbi-routine-disclosure"
+            ref={disclosure}
+            onClick={() => {
+              if (!adding) {
+                latestForm.current += 1;
+                setFormVersion(latestForm.current);
+              }
+              setAdding(!adding);
+            }}
           >
             {adding ? '닫기' : <><Plus size={14} aria-hidden="true" />루틴 추가</>}
           </button>
         )}
       </div>
-      {currentWeek && adding && <RoutineForm data={data} today={today} saving={saving} save={save} close={() => setAdding(false)} />}
-      <div className="orbi-table-wrap">
+      {currentWeek && <div ref={formWrap} className="orbi-routine-disclosure" id="orbi-routine-disclosure" data-open={adding} inert={!adding}>
+        <div>
+          <RoutineForm key={formVersion} data={data} today={today} saving={saving} save={save} close={() => {
+            if (formVersion !== latestForm.current) return;
+            if (formWrap.current?.contains(document.activeElement)) disclosure.current?.focus({ preventScroll: true });
+            setAdding(false);
+          }} />
+        </div>
+      </div>}
+      <div className="orbi-table-wrap orbi-motion-region" key={days[0]}>
         <table className="orbi-routine-table">
           <caption className="orbi-sr-only">월요일부터 일요일까지의 루틴 완료 상태</caption>
           <thead>
@@ -304,7 +366,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
           <tbody>
             {routines.length === 0 && <tr><td className="orbi-routine-empty" colSpan={8}>이 주에 예정된 루틴이 없어요.</td></tr>}
             {routines.map((routine) => (
-              <tr key={routine.id}>
+              <tr key={routine.id} className="orbi-motion-item">
                 <th scope="row">
                   <span className="orbi-routine-name">
                     <span>{routine.title}</span>
@@ -342,7 +404,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
                           disabled={day > today}
                           onClick={() => void save(toggleCompletion(data, routine.id, day, today))}
                         >
-                          {done && <Check size={14} aria-hidden="true" />}
+                          <Check size={14} aria-hidden="true" />
                         </button>
                       )}
                     </td>

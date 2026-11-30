@@ -23,12 +23,12 @@ export function AchievementSummary({ data, today, open }: { data: PlannerData; t
       <div className="orbi-metrics">
         <div className="orbi-metric">
           <span>루틴 달성률</span>
-          <strong aria-label={scheduled ? undefined : "기록 없음"}>{rate}</strong>
+          <strong className="orbi-motion-region" key={rate} aria-label={scheduled ? undefined : "기록 없음"}>{rate}</strong>
           <span>{completed} / {scheduled}회 완료</span>
         </div>
         <div className="orbi-metric">
           <span>할 일</span>
-          <strong>{taskCompleted}<small> / {taskTotal}</small></strong>
+          <strong className="orbi-motion-region" key={`${taskCompleted}/${taskTotal}`}>{taskCompleted}<small> / {taskTotal}</small></strong>
           <span>계획한 할 일 중 완료</span>
         </div>
       </div>

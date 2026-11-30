@@ -39,10 +39,12 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     const yesterday = offsetDate(today, -1);
     if (weekStart(yesterday) !== weekStart(today)) await page.getByRole("button", { name: "이전 주", exact: true }).click();
     await page.getByRole("button", { name: formatDate(yesterday, true), exact: true }).click();
+    await expect(page.getByRole("heading", { name: "전날 기록", exact: true })).toHaveCount(1);
     await task.fill("전날 미완료 항목");
     await task.press("Enter");
     await expect(page.getByRole("checkbox", { name: "전날 미완료 항목" })).toBeVisible();
     await page.getByRole("button", { name: "오늘로 돌아가기" }).click();
+    await expect(page.getByRole("heading", { name: "전날 기록", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: /전날 미완료 항목 .*이월/ }).click();
     await expect(page.getByRole("checkbox", { name: "전날 미완료 항목" })).toBeVisible();
     await expect(page.getByText("이월됨")).toBeVisible();
@@ -138,6 +140,86 @@ test("restores a valid backup even when the database cannot open", async () => {
     const damaged = files.find((file) => file.startsWith("planner.sqlite.damaged-"));
     if (!damaged) throw new Error("Damaged database file was not preserved");
     expect(await readFile(join(profile, damaged), "utf8")).toBe(corrupt);
+  } finally {
+    await instance.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("animates navigation and task interactions while honoring reduced motion", async () => {
+  const profile = await mkdtemp(join(tmpdir(), "orbi-motion-"));
+  const instance = await launch(profile);
+  try {
+    const page = await instance.firstWindow();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const main = page.getByRole("main");
+    const navigation = page.getByRole("navigation", { name: "주 메뉴" });
+    const review = navigation.getByRole("button", { name: "주간 회고" });
+    await expect(review).toHaveCSS("transition-property", /background-color/);
+    await expect(review).toHaveCSS("transition-property", /transform/);
+    await page.evaluate(() => {
+      document.addEventListener("animationstart", (event) => {
+        if (event.target instanceof HTMLElement && event.target.matches(".orbi-screen")) {
+          document.documentElement.dataset.animatedScreen = event.target.dataset.screen;
+        }
+      });
+      const taskMotion = new MutationObserver(() => {
+        const rows = Array.from(document.querySelectorAll(".orbi-task-row"));
+        if (rows.some((row) => row.getAnimations().some((animation) => animation.id === "orbi-reorder"))) {
+          document.documentElement.dataset.reorderedTask = "true";
+        }
+      });
+      taskMotion.observe(document.body, { childList: true, subtree: true });
+    });
+    await review.press("Enter");
+    await expect(page.getByRole("heading", { name: "주간 회고" })).toBeVisible();
+    await expect(main).toBeFocused();
+    await expect(page.locator("html")).toHaveAttribute("data-animated-screen", "review");
+    await navigation.getByRole("button", { name: "달성 기록" }).press("Enter");
+    await page.locator(".orbi-screen").evaluate((screen) => Promise.allSettled(screen.getAnimations().map((motion) => motion.finished)));
+    await page.setViewportSize({ width: 760, height: 760 });
+    await page.evaluate(() => {
+      const layout = document.querySelector(".orbi-records-layout");
+      if (!layout) throw new Error("Missing records panels");
+      const recordReorder = new MutationObserver(() => {
+        const year = layout.querySelector("[data-motion-position='year']");
+        const effect = year?.getAnimations().find((motion) => motion.id === "orbi-reorder")?.effect;
+        if (effect instanceof KeyframeEffect) {
+          document.documentElement.dataset.recordMotionX = effect.getKeyframes()[0]?.translate?.toString().split(" ")[0];
+        }
+      });
+      recordReorder.observe(layout, { childList: true });
+    });
+    await page.getByRole("button", { name: "올해", exact: true }).press("Enter");
+    await expect(page.locator("html")).toHaveAttribute("data-record-motion-x", /^0(?:px)?$/);
+    await navigation.getByRole("button", { name: "오늘", exact: true }).press("Enter");
+    await expect(main).toBeFocused();
+    await expect(page.getByRole("heading", { name: "오늘", exact: true })).toBeVisible();
+
+    const input = page.getByRole("textbox", { name: "새 할 일" });
+    await input.fill("움직임 확인");
+    await input.press("Enter");
+    await expect(page.getByRole("checkbox", { name: "움직임 확인" })).toBeVisible();
+    await input.fill("고정 위치 확인");
+    await input.press("Enter");
+    await page.getByRole("button", { name: "고정 위치 확인 고정" }).press("Enter");
+    await expect(page.getByRole("region", { name: "할 일", exact: true }).getByRole("checkbox").first()).toHaveAccessibleName("고정 위치 확인");
+    await expect(page.locator("html")).toHaveAttribute("data-reordered-task", "true");
+    await page.getByRole("button", { name: "움직임 확인 삭제" }).press("Enter");
+    await expect(page.getByRole("checkbox", { name: "움직임 확인" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "고정 위치 확인" })).toBeFocused();
+    await page.getByRole("button", { name: "고정 위치 확인 삭제" }).press("Enter");
+    await expect(input).toBeFocused();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 480, height: 760 });
+    await page.getByRole("button", { name: "메뉴 펼치기" }).press("Enter");
+    await expect(page.getByRole("button", { name: "메뉴 접기" })).toBeFocused();
+    await review.press("Enter");
+    await expect(page.locator(".orbi-screen")).toHaveCSS("animation-name", "none");
+    await expect(review).toHaveCSS("transition-duration", "0s");
+    await expect(main).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   } finally {
     await instance.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

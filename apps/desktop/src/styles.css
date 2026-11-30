@@ -195,7 +195,7 @@ body { margin: 0; }
 .orbi-task-label[data-completed='true'] > span { text-decoration: line-through; }
 .orbi-check { display: grid; place-items: center; flex: none; appearance: none; width: 18px; height: 18px; margin: 0; border: 1px solid #929292; border-radius: 5px; background: var(--orbi-paper); cursor: pointer; }
 .orbi-check:checked { background: var(--orbi-ink); border-color: var(--orbi-ink); }
-.orbi-check:checked::before { content: ''; width: 7px; height: 4px; border-inline-start: 2px solid #fff; border-block-end: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.orbi-check::before { content: ''; width: 7px; height: 4px; border-inline-start: 2px solid #fff; border-block-end: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
 .orbi-task-group { padding: 14px 21px 10px; }
 .orbi-task-group + .orbi-task-group { border-top: 1px solid var(--orbi-line); }
 .orbi-task-group h3 { font-size: 12px; color: var(--orbi-muted); font-weight: 650; }

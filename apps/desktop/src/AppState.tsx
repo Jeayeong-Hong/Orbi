@@ -55,11 +55,13 @@ export function AppState() {
     }, "저장하지 못했습니다. 다시 시도해 주세요.");
   }
 
+  const storageMessage = busy ? "처리 중…" : status;
+
   return (
     <>
-      {data ? <App key={restoreVersion} data={data} commit={commit} /> : <div className="orbi-startup">Orbi</div>}
+      {data ? <App key={restoreVersion} data={data} commit={commit} /> : <div className="orbi-startup orbi-motion-region">Orbi</div>}
       <footer className="orbi-storage">
-        <span role="status">{busy ? "처리 중…" : status}</span>
+        <span role="status"><span className="orbi-motion-region" key={storageMessage}>{storageMessage}</span></span>
         {data && (
           <button type="button" disabled={busy} onClick={() => operation(window.orbi.backup, (saved) => {
             if (saved) setStatus("백업을 저장했습니다.");

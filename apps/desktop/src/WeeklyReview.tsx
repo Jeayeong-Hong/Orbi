@@ -25,8 +25,8 @@ export function WeeklyReview(props: PlannerViewProps) {
           </button>
         </div>
       </header>
-      <div className="orbi-review-layout">
-        <ReviewEditor key={week} {...props} week={week} />
+      <div className="orbi-review-layout orbi-motion-region" key={week}>
+        <ReviewEditor {...props} week={week} />
         <section className="orbi-panel orbi-review-notes" aria-labelledby="orbi-review-notes">
           <div className="orbi-panel-heading"><h2 id="orbi-review-notes"><Flag aria-hidden="true" />표시한 메모</h2></div>
           {notes.length === 0 ? (

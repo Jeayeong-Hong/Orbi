@@ -1,6 +1,7 @@
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { offsetDate, progress, weekDates } from './model';
+import { useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
 const calendarStates = [
@@ -25,6 +26,11 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
   const currentYear = Number(today.slice(0, 4));
   const [period, setPeriod] = useState({ year: currentYear, month: Number(today.slice(5, 7)) });
   const [view, setView] = useState<'month' | 'year'>(initiallyAnnual ? 'year' : 'month');
+  const [layout, captureLayout] = useReorderMotion<HTMLDivElement>();
+  function showView(next: 'month' | 'year') {
+    if (view !== next) captureLayout();
+    setView(next);
+  }
   const { year, month } = period;
 
   const summaries = Array.from({ length: 12 }, (_, index) => {
@@ -48,9 +54,9 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
   const weeks = Array.from({ length: Math.ceil(calendar.length / 7) }, (_, index) => calendar.slice(index * 7, index * 7 + 7));
 
   const calendarPanel = (
-        <section key="month" className="orbi-panel" aria-labelledby="orbi-month-title">
+        <section key="month" className="orbi-panel" data-motion-position="month" aria-labelledby="orbi-month-title">
           <div className="orbi-panel-heading">
-            <h2 id="orbi-month-title"><CalendarDays aria-hidden="true" />{year}년 {month}월</h2>
+            <h2 id="orbi-month-title" className="orbi-motion-region" key={selected.start}><CalendarDays aria-hidden="true" />{year}년 {month}월</h2>
             <span className="orbi-panel-meta">루틴 달력</span>
           </div>
           <div className="orbi-metrics">
@@ -60,7 +66,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
           <table className="orbi-calendar">
             <caption className="orbi-sr-only">{year}년 {month}월의 일별 루틴 기록</caption>
             <thead><tr>{weekdays.map((day) => <th key={day} scope="col">{day}</th>)}</tr></thead>
-            <tbody>
+            <tbody className="orbi-motion-region" key={selected.start}>
               {weeks.map((week, weekIndex) => (
                 <tr key={weekIndex}>
                   {weekdays.map((weekday, dayIndex) => {
@@ -94,7 +100,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
         </section>
   );
   const yearPanel = (
-        <section key="year" className="orbi-panel" aria-labelledby="orbi-year-title">
+        <section key="year" className="orbi-panel" data-motion-position="year" aria-labelledby="orbi-year-title">
           <div className="orbi-panel-heading">
             <h2 id="orbi-year-title"><ChartNoAxesColumnIncreasing aria-hidden="true" />{year}년 한눈에</h2>
           </div>
@@ -115,7 +121,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
                   title={rate === null ? `${summary.month}월 · 일정 없음` : `${summary.month}월 · ${rate}%`}
                   onClick={() => {
                     setPeriod({ year, month: summary.month });
-                    setView('month');
+                    showView('month');
                   }}
                 >
                   <span className="orbi-year-bar" aria-hidden="true">
@@ -135,8 +141,8 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
         <h1>달성 기록</h1>
         <div className="orbi-record-controls">
           <div className="orbi-period orbi-record-modes" role="group" aria-label="기록 보기">
-            <button className="orbi-day-option" type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>월간</button>
-            <button className="orbi-day-option" type="button" aria-pressed={view === 'year'} onClick={() => setView('year')}>{year === currentYear ? '올해' : '연간'}</button>
+            <button className="orbi-day-option" type="button" aria-pressed={view === 'month'} onClick={() => showView('month')}>월간</button>
+            <button className="orbi-day-option" type="button" aria-pressed={view === 'year'} onClick={() => showView('year')}>{year === currentYear ? '올해' : '연간'}</button>
           </div>
           <div className="orbi-period" role="group" aria-label="기록 연도 선택">
             <button className="orbi-icon" type="button" aria-label="이전 해" onClick={() => setPeriod({ year: year - 1, month })}>
@@ -149,7 +155,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
           </div>
         </div>
       </header>
-      <div className="orbi-records-layout">
+      <div className="orbi-records-layout" ref={layout}>
         {view === 'month' ? [calendarPanel, yearPanel] : [yearPanel, calendarPanel]}
       </div>
     </>
@@ -162,7 +168,7 @@ function Metric({ label, completed, total }: { label: string; completed: number;
   return (
     <div className="orbi-metric">
       <span>{label}</span>
-      <strong aria-label={rate === null ? '기록 없음' : undefined}>{rate === null ? '—' : <>{rate}<small>%</small></>}</strong>
+      <strong className="orbi-motion-region" key={rate} aria-label={rate === null ? '기록 없음' : undefined}>{rate === null ? '—' : <>{rate}<small>%</small></>}</strong>
       <span>{completed} / {total} 완료</span>
     </div>
   );
