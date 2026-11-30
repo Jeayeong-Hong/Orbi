@@ -1,5 +1,13 @@
 # Architecture
 
+## Windows 데스크톱 앱
+
+`apps/desktop`은 React와 Vite로 화면을 번들링하고 Electron으로 실행한다. 렌더러에는 Node 접근 권한을 부여하지 않는다. Preload의 제한된 IPC를 통해 메인 프로세스에서만 값을 검증하고 사용자별 SQLite에 저장한다. 저장은 스냅샷 하나를 원자적으로 교체하며 백업 파일에 형식 버전을 기록한다.
+
+`apps/desktop/src/model.ts`의 날짜, 루틴 일정과 달성률 계산은 TypeScript로 작성했고 Electron·DOM·SQLite에 의존하지 않는다. 추후 모바일 앱에서 실행 환경에 맞는 저장 계층을 연결하고 모델을 공유할 수 있다. 기기 간 동기화에는 별도의 데이터 및 충돌 처리 설계가 필요하다.
+
+## 기존 웹 프로젝트
+
 ## 실행 구조
 
 브라우저 → Next.js App Router(RSC 중심) → 요청별 Supabase SSR client → Auth/PostgreSQL/RLS. 브라우저용 Supabase factory는 별도 client entry로 공개한다. 현재 공개 페이지는 DB를 호출하지 않는다.

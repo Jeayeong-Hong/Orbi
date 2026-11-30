@@ -1,4 +1,4 @@
-name: Browser smoke
+name: Application smoke
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     branches: [main, develop]
     paths:
       - apps/web/**
+      - apps/desktop/**
       - packages/ui/**
       - package.json
       - pnpm-lock.yaml
@@ -42,7 +43,7 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @orbi/web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm exec turbo run test:e2e --filter=@orbi/web
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
@@ -50,4 +51,25 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+          retention-days: 7
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          run_install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run test:e2e --filter=@orbi/desktop
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: windows-desktop-failure
+          path: apps/desktop/test-results/
           retention-days: 7
