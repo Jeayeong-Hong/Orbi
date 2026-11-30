@@ -1,8 +1,23 @@
 # Orbi
 
-일정, 할 일, 루틴을 한곳에서 관리하는 개인 생산성 웹 애플리케이션입니다. 향후 다중 사용자 서비스를 고려하지만 현재는 개발 기반과 공개 시작 화면만 구축합니다. 로그인과 업무 데이터 기능은 후속 개발 범위입니다.
+Orbi는 오늘 할 일과 루틴을 기록하고, 주간 회고와 월간·연간 달성 기록을 확인하는 개인용 데스크톱 앱입니다.
 
-## 빠른 시작
+## Windows 앱
+
+[GitHub Releases](https://github.com/Jeayeong-Hong/Orbi/releases)에서 버전별 Windows x64 압축본을 받을 수 있습니다. 압축을 푼 뒤 `Orbi.exe`를 실행하세요.
+
+Node.js 22.19.0과 Corepack을 준비한 뒤 다음 명령을 실행합니다.
+
+```powershell
+corepack.cmd pnpm install --frozen-lockfile
+corepack.cmd pnpm --filter @orbi/desktop package:win
+```
+
+빌드가 출력한 `.local/desktop/Orbi-win-x64-*/Orbi.exe`를 실행합니다. 다른 곳으로 옮길 때는 실행 파일이 들어 있는 폴더 전체를 복사하세요. 별도 패키징 없이 개발 결과를 실행하려면 `corepack.cmd pnpm --filter @orbi/desktop build`와 `corepack.cmd pnpm --filter @orbi/desktop start:desktop`를 순서대로 실행합니다.
+
+앱은 기록을 Windows 사용자별 `%APPDATA%/Orbi/planner.sqlite`에 저장합니다. 앱 하단에서 JSON 백업을 내보내고 복원할 수 있습니다. 복원하면 현재 기록이 백업의 내용으로 교체됩니다.
+
+## 기존 웹 프로젝트 실행
 
 Node.js **22.19.0**, Git이 필요합니다. pnpm은 packageManager의 **11.28.10**으로 고정합니다. Corepack이 포함된 Node 설치에서는 전역 pnpm 설치 없이 시작할 수 있습니다.
 
@@ -15,12 +30,12 @@ http://127.0.0.1:3000 에서 확인합니다. root postinstall은 `node_modules/
 
 ```powershell
 corepack pnpm lint       # ESLint + FSD 구조/의존성 검사
-corepack pnpm typecheck  # Next route typegen + 두 workspace strict 타입 검사
+corepack pnpm typecheck  # Next route typegen + workspace strict 타입 검사
 corepack pnpm test       # Vitest, 외부 서비스 없음
-corepack pnpm build     # Next 프로덕션 빌드
-corepack pnpm start     # 빌드 후 프로덕션 서버
+corepack pnpm build     # 웹과 데스크톱 프로덕션 빌드
+corepack pnpm --filter @orbi/web start  # 빌드 후 웹 프로덕션 서버
 corepack pnpm --filter @orbi/web exec playwright install chromium
-corepack pnpm test:e2e   # 빌드 후 Chromium desktop/mobile smoke
+corepack pnpm run test:e2e --filter=@orbi/web  # Chromium desktop/mobile smoke
 ```
 
 개발 서버와 E2E는 기본 포트 3000을 사용합니다. E2E 실행 전 기존 개발 서버를 종료하세요. E2E는 기존 서버를 재사용하지 않고 production 서버를 직접 띄웁니다.
@@ -70,6 +85,8 @@ doctor의 config-only/전역 스킬/의도한 override/monorepo 루트 의존성
 ## Gitflow와 문서
 
 `main`은 안정 기준, `develop`은 통합 브랜치입니다. 기능은 `develop`에서 `feature/*`로 분기해 PR로 합칩니다. 실제 배포 준비 때만 release, 긴급 운영 수정 때만 hotfix를 만듭니다. Conventional Commits, PR 제목 검사, squash merge를 권장하며 force push는 금지합니다. Bootstrap은 main 직접 커밋 예외입니다.
+
+Windows 버전을 내릴 때는 `develop`에서 `release/<버전>`을 만들고 `main` 대상 PR에서 검증합니다. 병합된 `main` 커밋에 데스크톱 패키지 버전과 일치하는 `v<버전>` 태그를 붙이고, 그 커밋에서 빌드한 압축본과 SHA-256 체크섬을 GitHub Release에 첨부합니다.
 
 - [PRD](docs/PRD.md): MVP와 제외 범위
 - [Architecture](docs/ARCHITECTURE.md): 레이어·서버/클라이언트·캐시 경계
