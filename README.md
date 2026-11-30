@@ -35,7 +35,7 @@ corepack pnpm test       # Vitest, 외부 서비스 없음
 corepack pnpm build     # 웹과 데스크톱 프로덕션 빌드
 corepack pnpm --filter @orbi/web start  # 빌드 후 웹 프로덕션 서버
 corepack pnpm --filter @orbi/web exec playwright install chromium
-corepack pnpm exec turbo run test:e2e --filter=@orbi/web  # Chromium desktop/mobile smoke
+corepack pnpm run test:e2e --filter=@orbi/web  # Chromium desktop/mobile smoke
 ```
 
 개발 서버와 E2E는 기본 포트 3000을 사용합니다. E2E 실행 전 기존 개발 서버를 종료하세요. E2E는 기존 서버를 재사용하지 않고 production 서버를 직접 띄웁니다.

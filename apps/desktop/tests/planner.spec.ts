@@ -1,22 +1,20 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { localDate, offsetDate, weekStart } from "../src/model";
 import { formatDate } from "../src/planner-ui";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const require = createRequire(import.meta.url);
+function launch(profile: string) {
+  const executablePath = process.env.ORBI_TEST_EXE;
+  if (!executablePath) throw new Error("Windows package is required for the desktop tests.");
+  return electron.launch({ executablePath, args: [`--user-data-dir=${profile}`] });
+}
 
 test("opens directly on Today, keeps records after restart, and covers backups and compact keyboard navigation", async ({}, testInfo) => {
   const profile = await mkdtemp(join(tmpdir(), "orbi-e2e-"));
   const backup = join(profile, "backup.json");
-  const executablePath: string = process.env.ORBI_TEST_EXE || require("electron");
-  const appArgs = process.env.ORBI_TEST_EXE ? [] : [root];
-  const launch = () => electron.launch({ executablePath, args: [...appArgs, `--user-data-dir=${profile}`] });
-  let instance = await launch();
+  let instance = await launch(profile);
   try {
     const page = await instance.firstWindow();
     const errors: string[] = [];
@@ -99,7 +97,7 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     expect(errors).toEqual([]);
     await instance.close();
 
-    instance = await launch();
+    instance = await launch(profile);
     const reopened = await instance.firstWindow();
     await expect(reopened.getByRole("checkbox", { name: "복원한 기록 확인" })).toBeChecked();
     await reopened.setViewportSize({ width: 480, height: 760 });
@@ -126,9 +124,7 @@ test("restores a valid backup even when the database cannot open", async () => {
     tasks: [{ id: "recovered", title: "복구한 할 일", date: localDate(), completed: false, pinned: false }],
     notes: [], routines: [], completions: [], reviews: [],
   } }));
-  const executablePath: string = process.env.ORBI_TEST_EXE || require("electron");
-  const appArgs = process.env.ORBI_TEST_EXE ? [] : [root];
-  const instance = await electron.launch({ executablePath, args: [...appArgs, `--user-data-dir=${profile}`] });
+  const instance = await launch(profile);
   try {
     const page = await instance.firstWindow();
     await expect(page.getByRole("status")).toContainText("기록을 열 수 없습니다");
