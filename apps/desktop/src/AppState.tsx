@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Download, RotateCcw } from "lucide-react";
 import App from "./App";
 import type { PlannerData } from "./model";
 
@@ -57,23 +58,31 @@ export function AppState() {
 
   const storageMessage = busy ? "처리 중…" : status;
 
-  return (
+  const storage = (
+    <div className="orbi-storage" role="group" aria-label="로컬 저장 및 백업">
+      <span role="status"><span className="orbi-motion-region" key={storageMessage}>{storageMessage}</span></span>
+      {data && (
+        <button type="button" disabled={busy} onClick={() => operation(window.orbi.backup, (saved) => {
+          if (saved) setStatus("백업을 저장했습니다.");
+        }, "백업을 저장하지 못했습니다.")}>
+          <Download size={14} aria-hidden="true" />백업 내보내기
+        </button>
+      )}
+      <button type="button" disabled={busy} onClick={() => operation(window.orbi.restore, (restored) => {
+        if (!restored) return;
+        setData(restored);
+        setRestoreVersion((version) => version + 1);
+        setStatus("백업을 복원했습니다.");
+      }, "백업을 복원하지 못했습니다. Orbi 백업 파일을 확인해 주세요.")}>
+        <RotateCcw size={14} aria-hidden="true" />백업 복원
+      </button>
+    </div>
+  );
+
+  return data ? <App key={restoreVersion} data={data} commit={commit} storage={storage} /> : (
     <>
-      {data ? <App key={restoreVersion} data={data} commit={commit} /> : <div className="orbi-startup orbi-motion-region">Orbi</div>}
-      <footer className="orbi-storage">
-        <span role="status"><span className="orbi-motion-region" key={storageMessage}>{storageMessage}</span></span>
-        {data && (
-          <button type="button" disabled={busy} onClick={() => operation(window.orbi.backup, (saved) => {
-            if (saved) setStatus("백업을 저장했습니다.");
-          }, "백업을 저장하지 못했습니다.")}>백업 내보내기</button>
-        )}
-        <button type="button" disabled={busy} onClick={() => operation(window.orbi.restore, (restored) => {
-          if (!restored) return;
-          setData(restored);
-          setRestoreVersion((version) => version + 1);
-          setStatus("백업을 복원했습니다.");
-        }, "백업을 복원하지 못했습니다. Orbi 백업 파일을 확인해 주세요.")}>백업 복원</button>
-      </footer>
+      <div className="orbi-startup orbi-motion-region">Orbi</div>
+      <footer className="orbi-startup-actions">{storage}</footer>
     </>
   );
 }

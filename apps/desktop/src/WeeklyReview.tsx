@@ -14,7 +14,10 @@ export function WeeklyReview(props: PlannerViewProps) {
   return (
     <>
       <header className="orbi-page-header orbi-period-header">
-        <h1>주간 회고</h1>
+        <div>
+          <h1>주간 회고</h1>
+          <p className="orbi-page-context">{formatDate(week, true)} – {formatDate(end)}</p>
+        </div>
         <div className="orbi-period" role="group" aria-label="회고할 주 선택">
           <button className="orbi-icon" type="button" aria-label="이전 회고 주" onClick={() => setWeek(offsetDate(week, -7))}>
             <ChevronLeft size={18} aria-hidden="true" />
@@ -28,7 +31,10 @@ export function WeeklyReview(props: PlannerViewProps) {
       <div className="orbi-review-layout orbi-motion-region" key={week}>
         <ReviewEditor {...props} week={week} />
         <section className="orbi-panel orbi-review-notes" aria-labelledby="orbi-review-notes">
-          <div className="orbi-panel-heading"><h2 id="orbi-review-notes"><Flag aria-hidden="true" />표시한 메모</h2></div>
+          <div className="orbi-panel-heading">
+            <h2 id="orbi-review-notes"><Flag aria-hidden="true" />표시한 메모</h2>
+            <span className="orbi-panel-meta">{notes.length}개</span>
+          </div>
           {notes.length === 0 ? (
             <p className="orbi-quiet-empty">이 주에 회고용으로 표시한 메모가 없어요.</p>
           ) : (

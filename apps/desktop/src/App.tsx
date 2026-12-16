@@ -1,8 +1,7 @@
-import { CalendarDays, ChartNoAxesColumnIncreasing, NotebookPen, Orbit, PanelLeft, PanelLeftClose } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { AchievementSummary } from './AchievementSummary';
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, NotebookPen, Orbit, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dashboard } from './Dashboard';
-import { localDate, type PlannerData } from './model';
+import { localDate, progress, weekStart, type PlannerData } from './model';
 import { Records } from './Records';
 import { WeeklyReview } from './WeeklyReview';
 import './styles.css';
@@ -15,20 +14,34 @@ const destinations = [
 
 type Screen = (typeof destinations)[number]['id'];
 
-export default function App({ data, commit }: {
+export default function App({ data, commit, storage }: {
   data: PlannerData;
   commit: (next: PlannerData) => Promise<boolean>;
+  storage: ReactNode;
 }) {
   const [today, setToday] = useState(localDate);
   const [screen, setScreen] = useState<Screen>('today');
   const [historicalDate, setHistoricalDate] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
+  const [railPreference, setRailPreference] = useState<boolean | null>(null);
   const [annualRecords, setAnnualRecords] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const writeInProgress = useRef(false);
   const main = useRef<HTMLElement>(null);
   const date = historicalDate ?? today;
+  const expanded = railPreference ?? wide;
+  const screenLabel = destinations.find(({ id }) => id === screen)?.label;
+  const week = progress(data, weekStart(today), today, today);
+  const weekRate = week.scheduled ? Math.round(100 * week.completed / week.scheduled) : null;
+
+  useEffect(() => {
+    const layout = window.matchMedia('(min-width: 1100px)');
+    const syncLayout = () => setWide(layout.matches);
+    syncLayout();
+    layout.addEventListener('change', syncLayout);
+    return () => layout.removeEventListener('change', syncLayout);
+  }, []);
 
   useEffect(() => {
     const refresh = () => setToday(localDate());
@@ -86,6 +99,7 @@ export default function App({ data, commit }: {
           <span className="orbi-brand-mark"><Orbit size={20} aria-hidden="true" /></span>
           <span className="orbi-rail-label" aria-hidden="true">Orbi</span>
         </div>
+        {expanded && <p className="orbi-rail-caption">개인 플래너</p>}
         <nav id="orbi-navigation" className="orbi-nav" aria-label="주 메뉴">
           {destinations.map(({ id, label, icon: Icon }) => (
             <button
@@ -97,11 +111,16 @@ export default function App({ data, commit }: {
               title={expanded ? undefined : label}
               onClick={() => navigate(id)}
             >
-              <Icon size={19} aria-hidden="true" />
+              <span className="orbi-nav-icon"><Icon size={18} aria-hidden="true" /></span>
               <span className="orbi-rail-label" aria-hidden="true">{label}</span>
             </button>
           ))}
         </nav>
+        {expanded && <div className="orbi-rail-progress">
+          <p>이번 주 루틴</p>
+          <div><strong>{weekRate === null ? '—' : `${weekRate}%`}</strong><span>{week.completed} / {week.scheduled}회</span></div>
+          {weekRate !== null && <progress aria-label="이번 주 루틴 달성률" value={weekRate} max={100} />}
+        </div>}
         <button
           className="orbi-rail-button orbi-rail-toggle"
           type="button"
@@ -109,22 +128,25 @@ export default function App({ data, commit }: {
           aria-expanded={expanded}
           aria-label={expanded ? '메뉴 접기' : '메뉴 펼치기'}
           title={expanded ? '메뉴 접기' : '메뉴 펼치기'}
-          onClick={() => setExpanded((open) => !open)}
+          onClick={() => setRailPreference(!expanded)}
         >
           {expanded ? <PanelLeftClose size={19} aria-hidden="true" /> : <PanelLeft size={19} aria-hidden="true" />}
-          <span className="orbi-rail-label" aria-hidden="true">메뉴 접기</span>
+          <span className="orbi-rail-label" aria-hidden="true">{expanded ? '메뉴 접기' : '메뉴 펼치기'}</span>
         </button>
       </aside>
       <main id="orbi-main" className="orbi-main" ref={main} tabIndex={-1}>
+        <header className="orbi-topbar">
+          <p className="orbi-breadcrumb">
+            <span>내 워크스페이스</span><ChevronRight size={14} aria-hidden="true" /><span>{screenLabel}</span>
+          </p>
+          {storage}
+        </header>
         {saveError && <p className="orbi-save-error orbi-motion-region" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
         <div className="orbi-screen" data-screen={screen} key={screen}>
-          {screen === 'today' && <>
-            <Dashboard {...viewProps} date={date} draftKey={historicalDate ?? 'today'} selectDate={selectDate} />
-            <AchievementSummary data={data} today={today} open={(annual) => {
-              setAnnualRecords(annual);
-              navigate('records');
-            }} />
-          </>}
+          {screen === 'today' && <Dashboard {...viewProps} date={date} draftKey={historicalDate ?? 'today'} selectDate={selectDate} openRecords={(annual) => {
+            setAnnualRecords(annual);
+            navigate('records');
+          }} />}
           {screen === 'review' && <WeeklyReview {...viewProps} />}
           {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
         </div>

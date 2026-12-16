@@ -67,15 +67,6 @@
   cursor: not-allowed;
 }
 
-.orbi-storage button {
-  border-radius: 5px;
-}
-
-.orbi-storage button:hover:enabled {
-  background: #e7e7e7;
-  color: var(--orbi-ink);
-}
-
 .orbi-inline-form:focus-within,
 .orbi-review-field textarea:focus {
   background: var(--orbi-paper);
@@ -83,7 +74,7 @@
 
 .orbi-review-field textarea:focus,
 .orbi-check:hover:where(:not(:disabled, [aria-disabled='true'])) {
-  border-color: #777;
+  border-color: var(--orbi-focus);
 }
 
 @media (max-width: 610px) {
@@ -204,7 +195,7 @@
       scale var(--orbi-motion-feedback) var(--orbi-motion-ease);
   }
 
-  .orbi-year-bar > span {
+  .orbi-year-fill {
     transform-origin: bottom;
     animation: orbi-bar-enter 220ms var(--orbi-motion-ease);
     transition:

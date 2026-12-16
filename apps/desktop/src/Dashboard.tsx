@@ -1,17 +1,19 @@
 import {
-  Archive, ArrowDownRight, CalendarDays, Check, ChevronLeft, ChevronRight, Flag,
+  Archive, Check, ChevronLeft, ChevronRight, Flag,
   History, ListChecks, NotebookPen, Pin, Plus, Repeat, Trash2,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { AchievementSummary } from './AchievementSummary';
 import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart, type Task } from './model';
 import { allowsMotion, collapseRow, useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
 type DayProps = PlannerViewProps & { date: string };
 
-export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
+export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }: DayProps & {
   draftKey: string;
   selectDate: (date: string) => void;
+  openRecords: (annual: boolean) => void;
 }) {
   const { today } = props;
   const days = weekDates(date);
@@ -23,8 +25,8 @@ export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
     <>
       <header className="orbi-page-header orbi-today-header">
         <div className="orbi-motion-region" key={date}>
-          <p className="orbi-page-context"><CalendarDays size={15} aria-hidden="true" />{formatDate(date, true)}</p>
           <h1>{isToday ? '오늘' : formatDate(date)}</h1>
+          <p className="orbi-page-context"><time dateTime={date}>{formatDate(date, true)}</time></p>
           {!isToday && <button className="orbi-text-button" type="button" onClick={() => selectDate(today)}>오늘로 돌아가기</button>}
         </div>
         <div className="orbi-date-strip" role="group" aria-label="주간 날짜 선택">
@@ -64,6 +66,7 @@ export function Dashboard({ date, draftKey, selectDate, ...props }: DayProps & {
           <Routines {...props} days={days} currentWeek={currentWeek} />
         </div>
         <div className="orbi-dashboard-secondary">
+          <AchievementSummary data={props.data} today={today} open={openRecords} />
           <Yesterday key={`previous-${date}`} {...props} date={date} />
           <Notes key={draftKey} {...props} date={date} />
         </div>
@@ -231,7 +234,7 @@ function Yesterday({ data, date, today, saving, save }: DayProps) {
                     aria-label={`${task.title} ${formatDate(date)}로 이월`}
                     onClick={() => void save(carryTask(data, task.id, date))}
                   >
-                    이월 <ArrowDownRight size={13} aria-hidden="true" />
+                    이월
                   </button>
                 ))}
               </li>
@@ -323,7 +326,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
   const completed = new Set(data.completions.map(({ routineId, date }) => `${routineId}/${date}`));
 
   return (
-    <section className="orbi-panel" aria-labelledby="orbi-routines-title">
+    <section className="orbi-panel orbi-routines" aria-labelledby="orbi-routines-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-routines-title"><Repeat aria-hidden="true" />주간 루틴</h2>
         {currentWeek && (
@@ -341,7 +344,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
               setAdding(!adding);
             }}
           >
-            {adding ? '닫기' : <><Plus size={14} aria-hidden="true" />루틴 추가</>}
+            {adding ? '닫기' : '루틴 추가'}
           </button>
         )}
       </div>
@@ -390,7 +393,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
                 {days.map((day) => {
                   const done = completed.has(`${routine.id}/${day}`);
                   return (
-                    <td key={day}>
+                    <td key={day} data-current={day === today}>
                       {!isScheduled(routine, day) ? (
                         <span className="orbi-routine-dash"><span className="orbi-sr-only">일정 없음</span></span>
                       ) : (

@@ -82,9 +82,12 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
 
                     return (
                       <td key={weekday}>
-                        <button type="button" className="orbi-calendar-day orbi-calendar-button" data-future={future} disabled={future} onClick={() => openDate(day.date)}>
+                        <button type="button" className="orbi-calendar-day orbi-calendar-button" aria-current={day.date === today ? 'date' : undefined} data-future={future} disabled={future} onClick={() => openDate(day.date)}>
                           <time dateTime={day.date} aria-hidden="true">{Number(day.date.slice(8))}</time>
-                          {!future && <span className="orbi-calendar-mark" data-state={state.id} aria-hidden="true" />}
+                          {!future && <span className="orbi-calendar-detail" aria-hidden="true">
+                            <span className="orbi-calendar-mark" data-state={state.id} />
+                            {day.scheduled > 0 && <span>{day.completed}/{day.scheduled}</span>}
+                          </span>}
                           <span className="orbi-sr-only">{formatDate(day.date, true)} {future ? '미래 날짜' : `${state.label}${day.scheduled > 0 ? `, ${day.scheduled}회 중 ${day.completed}회 완료` : ''}`}</span>
                         </button>
                       </td>
@@ -125,7 +128,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
                   }}
                 >
                   <span className="orbi-year-bar" aria-hidden="true">
-                    <span style={{ height: `${rate ?? 0}%` }} data-empty={rate === null} />
+                    <span className="orbi-year-fill" style={{ height: `${rate ?? 0}%` }} data-empty={rate === null} />
                   </span>
                   <span>{summary.month}월</span>
                 </button>
@@ -138,7 +141,10 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
   return (
     <>
       <header className="orbi-page-header orbi-period-header">
-        <h1>달성 기록</h1>
+        <div>
+          <h1>달성 기록</h1>
+          <p className="orbi-page-context">{year}년 {view === 'month' ? `${month}월` : '한눈에'}</p>
+        </div>
         <div className="orbi-record-controls">
           <div className="orbi-period orbi-record-modes" role="group" aria-label="기록 보기">
             <button className="orbi-day-option" type="button" aria-pressed={view === 'month'} onClick={() => showView('month')}>월간</button>
@@ -170,6 +176,7 @@ function Metric({ label, completed, total }: { label: string; completed: number;
       <span>{label}</span>
       <strong className="orbi-motion-region" key={rate} aria-label={rate === null ? '기록 없음' : undefined}>{rate === null ? '—' : <>{rate}<small>%</small></>}</strong>
       <span>{completed} / {total} 완료</span>
+      {rate !== null && <progress aria-label={label} value={rate} max={100} />}
     </div>
   );
 }

@@ -20,7 +20,7 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await expect(page.getByRole("heading", { name: "오늘", exact: true })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("today-empty.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("today-empty.png"), fullPage: true, animations: "disabled" });
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "본문으로 건너뛰기" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -62,8 +62,10 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     await page.getByRole("region", { name: "한 줄 메모" }).getByRole("button", { name: "저장" }).click();
     await expect(page.getByText("먼저 예시를 작성했다", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "달성 기록" }).getByText("100%")).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("today.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("today.png"), fullPage: true, animations: "disabled" });
 
+    await page.getByRole("button", { name: "메뉴 접기" }).click();
+    await expect(page.getByRole("button", { name: "메뉴 펼치기" })).toHaveAttribute("aria-expanded", "false");
     await page.getByRole("button", { name: "메뉴 펼치기" }).click();
     await expect(page.getByRole("button", { name: "메뉴 접기" })).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("button", { name: "주간 회고" }).click();
@@ -71,12 +73,14 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     await page.getByRole("textbox", { name: "잘한 점" }).fill("꾸준히 기록했다");
     await page.getByRole("button", { name: "회고 저장" }).click();
     await expect(page.getByText("회고를 저장했어요.")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("review.png"), fullPage: true, animations: "disabled" });
     await page.getByRole("navigation", { name: "주 메뉴" }).getByRole("button", { name: "달성 기록" }).click();
     await expect(page.getByRole("heading", { name: "달성 기록", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "올해", exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("month.png"), fullPage: true, animations: "disabled" });
     await page.getByRole("button", { name: "올해", exact: true }).click();
     await expect(page.getByRole("heading", { name: `${today.slice(0, 4)}년 한눈에`, exact: true })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("year.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("year.png"), fullPage: true, animations: "disabled" });
 
     await instance.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
@@ -104,7 +108,7 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     await expect(reopened.getByRole("checkbox", { name: "복원한 기록 확인" })).toBeChecked();
     await reopened.setViewportSize({ width: 480, height: 760 });
     await reopened.emulateMedia({ reducedMotion: "reduce" });
-    await reopened.screenshot({ path: testInfo.outputPath("compact.png"), fullPage: true });
+    await reopened.screenshot({ path: testInfo.outputPath("compact.png"), fullPage: true, animations: "disabled" });
     expect(await reopened.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const tomorrow = offsetDate(today, 1);
     await reopened.clock.setFixedTime(new Date(`${tomorrow}T08:00:00`));

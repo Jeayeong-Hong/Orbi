@@ -121,7 +121,7 @@ async function createWindow() {
     height: 1000,
     minWidth: 460,
     minHeight: 520,
-    backgroundColor: "#f4f4f4",
+    backgroundColor: "#13141b",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
