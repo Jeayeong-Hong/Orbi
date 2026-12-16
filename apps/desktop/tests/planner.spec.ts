@@ -133,7 +133,8 @@ test("restores a valid backup even when the database cannot open", async () => {
   const instance = await launch(profile);
   try {
     const page = await instance.firstWindow();
-    await expect(page.getByRole("status")).toContainText("기록을 열 수 없습니다");
+    await expect(page.getByRole("group", { name: "로컬 저장 및 백업" }).getByRole("status")).toContainText("기록을 열 수 없습니다");
+    await expect(page.getByRole("group", { name: "앱 업데이트" })).toBeVisible();
     await instance.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] });
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });

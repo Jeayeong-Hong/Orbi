@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Download, RotateCcw } from "lucide-react";
 import App from "./App";
 import type { PlannerData } from "./model";
+import { UpdateControl } from "./UpdateControl";
+import type { UpdateApi } from "./update-api";
 
 declare global {
   interface Window {
@@ -10,6 +12,7 @@ declare global {
       save: (data: PlannerData) => Promise<void>;
       backup: () => Promise<boolean>;
       restore: () => Promise<PlannerData | null>;
+      update: UpdateApi;
     };
   }
 }
@@ -79,10 +82,17 @@ export function AppState() {
     </div>
   );
 
-  return data ? <App key={restoreVersion} data={data} commit={commit} storage={storage} /> : (
+  const headerActions = (
+    <div className="orbi-header-actions">
+      {storage}
+      <UpdateControl storageBusy={busy} />
+    </div>
+  );
+
+  return data ? <App key={restoreVersion} data={data} commit={commit} storage={headerActions} /> : (
     <>
       <div className="orbi-startup orbi-motion-region">Orbi</div>
-      <footer className="orbi-startup-actions">{storage}</footer>
+      <footer className="orbi-startup-actions">{headerActions}</footer>
     </>
   );
 }

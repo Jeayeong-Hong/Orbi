@@ -1,9 +1,13 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain } = require("electron");
 const { randomUUID } = require("node:crypto");
-const { mkdir, open, rename, unlink } = require("node:fs/promises");
+const { existsSync } = require("node:fs");
+const { mkdir, open, readFile, rename, unlink, writeFile } = require("node:fs/promises");
 const path = require("node:path");
+const { clearTimeout, setTimeout } = require("node:timers");
 const { pathToFileURL } = require("node:url");
 const { MAX_BYTES, openStore, recoverStore, validatePlanner } = require("./store.cjs");
+const { createUpdateController } = require("./update-controller.cjs");
+const { orbiUpdateQa } = require("../package.json");
 
 const indexPath = path.join(__dirname, "../dist/index.html");
 const indexUrl = pathToFileURL(indexPath).href;
@@ -11,6 +15,11 @@ let window;
 let store;
 let databasePath;
 let backupInProgress = false;
+let updates;
+
+function installInProgress() {
+  return updates?.getState().status === "installing";
+}
 
 function getStore() {
   store ??= openStore(databasePath);
@@ -94,7 +103,7 @@ async function restore() {
 }
 
 async function runBackup(action) {
-  if (backupInProgress) throw new Error("A backup operation is already running");
+  if (backupInProgress || installInProgress()) throw new Error("An operation is already running");
   backupInProgress = true;
   try {
     return await action();
@@ -103,17 +112,55 @@ async function runBackup(action) {
   }
 }
 
+async function registerUpdates(directory) {
+  const supported = process.platform === "win32" && app.isPackaged &&
+    existsSync(path.join(process.resourcesPath, "app-update.yml"));
+  const version = app.getVersion();
+  const attemptPath = path.join(directory, "pending-update-version");
+  const previousVersion = supported ? await readFile(attemptPath, "utf8").catch(() => null) : null;
+  if (previousVersion !== null) await unlink(attemptPath).catch(() => {});
+  updates = createUpdateController({
+    version,
+    updater: supported ? require("electron-updater").autoUpdater : undefined,
+    previousInstallInterrupted: previousVersion === version,
+    recordInstall: () => writeFile(attemptPath, version, { mode: 0o600 }),
+    notify: (state) => {
+      if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
+        window.webContents.send("update:state", state);
+      }
+    },
+    storageBusy: () => backupInProgress,
+    confirmInstall: async () => {
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question",
+        title: "Orbi 업데이트",
+        message: "Orbi를 재시작해 업데이트할까요?",
+        detail: "저장된 기록은 유지됩니다. 저장하지 않은 입력 내용은 재시작하면 사라질 수 있습니다.",
+        buttons: ["나중에", "재시작해 설치"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return response === 1;
+    },
+  });
+  register("update:get-state", updates.getState);
+  register("update:check", updates.check);
+  register("update:download", updates.download);
+  register("update:install", updates.install);
+}
+
 async function createWindow() {
   const directory = app.getPath("userData");
   await mkdir(directory, { recursive: true });
   databasePath = path.join(directory, "planner.sqlite");
   register("planner:load", () => getStore().load());
   register("planner:save", (data) => {
-    if (backupInProgress) throw new Error("Backup operation in progress");
+    if (backupInProgress || installInProgress()) throw new Error("An operation is already running");
     getStore().save(data);
   });
   register("planner:backup", () => runBackup(backup));
   register("planner:restore", () => runBackup(restore));
+  await registerUpdates(directory);
   Menu.setApplicationMenu(null);
   window = new BrowserWindow({
     title: "Orbi",
@@ -133,9 +180,13 @@ async function createWindow() {
   window.webContents.on("will-navigate", (event) => event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   await window.loadFile(indexPath);
+  if (updates.getState().status === "idle") {
+    const checkOnStart = setTimeout(() => void updates.check(), 1500);
+    window.once("closed", () => clearTimeout(checkOnStart));
+  }
 }
 
-app.setName("Orbi");
+app.setName(orbiUpdateQa === true ? "Orbi Update QA" : "Orbi");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
 if (profile && path.isAbsolute(profile)) app.setPath("userData", profile);
 if (!app.requestSingleInstanceLock()) {
