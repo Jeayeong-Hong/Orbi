@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
-import { openStore } from "./store.cjs";
+import { openStore, validatePlanner } from "./store.cjs";
 
 it("isolates malformed drafts from healthy drafts and saved records", () => {
   const directory = mkdtempSync(join(tmpdir(), "orbi-drafts-"));
@@ -49,7 +49,7 @@ it("persists planner data across connections and keeps the last valid snapshot a
   const directory = mkdtempSync(join(tmpdir(), "orbi-db-"));
   const path = join(directory, "planner.sqlite");
   const original = {
-    tasks: [{ id: "1", title: "주간 회고 읽기", date: "2026-11-30", completed: true, pinned: false }],
+    tasks: [{ id: "1", title: "주간 회고 읽기", date: "2026-11-30", dueOn: "2026-11-29", completed: true, pinned: false }],
     notes: [],
     routines: [],
     completions: [],
@@ -67,11 +67,33 @@ it("persists planner data across connections and keeps the last valid snapshot a
     try {
       expect(second.load()).toEqual(original);
       expect(() => second.save({ ...original, tasks: [{ ...original.tasks[0], date: "2026-02-30" }] })).toThrow();
+      for (const dueOn of ["2026-02-30", "2026-2-01", "", null, 20260201, "0000-01-01", "9999-01-01"]) {
+        expect(() => second.save({ ...original, tasks: [{ ...original.tasks[0], dueOn }] })).toThrow("Invalid planner data");
+      }
       expect(second.load()).toEqual(original);
     } finally {
       second.close();
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it("restores a version 1 backup whose tasks have no deadline", () => {
+  const backup = JSON.parse(`{
+    "version": 1,
+    "planner": {
+      "tasks": [{"id":"legacy","title":"Review","date":"2026-01-01","completed":false,"pinned":true}],
+      "notes": [], "routines": [], "completions": [], "reviews": []
+    }
+  }`);
+  const db = openStore(":memory:");
+  try {
+    expect(() => validatePlanner(backup.planner)).not.toThrow();
+    db.restore(backup.planner);
+    expect(db.load()).toEqual(backup.planner);
+    expect(db.load().tasks[0]).not.toHaveProperty("dueOn");
+  } finally {
+    db.close();
   }
 });

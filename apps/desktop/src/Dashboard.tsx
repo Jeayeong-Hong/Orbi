@@ -2,11 +2,13 @@ import {
   Archive, Check, ChevronLeft, ChevronRight, Flag,
   History, ListChecks, NotebookPen, Pin, Plus, Repeat, Trash2,
 } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { AchievementSummary } from './AchievementSummary';
 import { useDraft } from './Drafts';
 import { EditRecord } from './EditRecord';
-import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart, type Task } from './model';
+import { carryTask, isScheduled, offsetDate, reorderTasks, toggleCompletion, updateTask, weekDates, weekStart, type Task } from './model';
+import { TaskDeadline } from './TaskDeadline';
+import { TaskOrder } from './TaskOrder';
 import { allowsMotion, collapseRow, useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
@@ -79,6 +81,9 @@ export function Dashboard({ date, selectDate, openRecords, ...props }: DayProps 
 function Checklist({ data, date, today, saving, save }: DayProps) {
   const { value: title, change: setTitle, status, submit } = useDraft('task', date, '', save);
   const [leaving, setLeaving] = useState<{ task: Task; index: number } | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [target, setTarget] = useState<{ id: string; position: 'before' | 'after' } | null>(null);
+  const dragged = useRef<Task | null>(null);
   const taskInput = useRef<HTMLInputElement>(null);
   const [taskList, captureTaskPositions] = useReorderMotion<HTMLUListElement>();
   const tasks = data.tasks.filter((task) => task.date === date)
@@ -122,6 +127,29 @@ function Checklist({ data, date, today, saving, save }: DayProps) {
     }
   }
 
+  async function reorder(source: Task, neighbor: Task, position: 'before' | 'after', focus?: HTMLButtonElement | null) {
+    if (saving || leaving) return;
+    const next = reorderTasks(data.tasks, source.id, neighbor.id, position);
+    if (next === data.tasks) return;
+    captureTaskPositions();
+    if (await save({ ...data, tasks: next })) {
+      const index = next.filter((task) => task.date === date && task.pinned === source.pinned).findIndex((task) => task.id === source.id);
+      setAnnouncement(`${source.title} · ${source.pinned ? '고정 ' : ''}목록에서 ${index + 1}번째`);
+      if (focus) requestAnimationFrame(() => focus.focus({ preventScroll: true }));
+    }
+  }
+
+  function allowDrop(event: DragEvent<HTMLLIElement>, task: Task) {
+    const source = dragged.current;
+    if (!source || saving || leaving || source.id === task.id || source.pinned !== task.pinned) {
+      setTarget(null);
+      return null;
+    }
+    event.preventDefault();
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    return { source, position: event.clientY < top + height / 2 ? 'before' as const : 'after' as const };
+  }
+
   return (
     <section className="orbi-panel orbi-checklist orbi-motion-region" aria-labelledby="orbi-checklist-title">
       <div className="orbi-panel-heading">
@@ -131,6 +159,8 @@ function Checklist({ data, date, today, saving, save }: DayProps) {
           ? <span className="orbi-count">예정 {tasks.length}개</span>
           : <span className="orbi-count" aria-label={`할 일 ${tasks.length}개 중 ${completed}개 완료`}>{completed} / {tasks.length}</span>}
       </div>
+      <span role="status" className="orbi-sr-only">{announcement}</span>
+      <p id="orbi-task-order-help" className="orbi-sr-only">드래그하거나 위·아래 방향키로 같은 그룹 안에서 이동</p>
       <div className="orbi-task-content">
         {visibleTasks.length === 0 ? (
           <div className="orbi-empty orbi-checklist-empty orbi-motion-region">
@@ -139,60 +169,103 @@ function Checklist({ data, date, today, saving, save }: DayProps) {
             <span>아래에 첫 할 일을 적어 보세요.</span>
           </div>
         ) : (
-          <ul className="orbi-list orbi-task-list" ref={taskList}>
-            {visibleTasks.map((task, index) => (
-              <li
-                key={task.id}
-                className="orbi-task-row orbi-motion-item"
-                data-motion-position={task.id}
-                data-exiting={leaving?.task.id === task.id || undefined}
-                inert={leaving?.task.id === task.id}
-              >
-                <label className="orbi-task-label" data-completed={task.completed}>
-                  <input
-                    type="checkbox"
-                    className="orbi-check"
-                    checked={task.completed}
-                    disabled={date > today}
-                    title={date > today ? '예정일에 완료할 수 있어요' : undefined}
-                    aria-disabled={saving}
-                    onChange={(event) => {
-                      if (saving) return;
-                      const completed = event.currentTarget.checked;
-                      void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, completed } : item) });
-                    }}
-                  />
-                  <span>{task.title}</span>
-                </label>
-                <EditRecord kind="할 일" text={task.title} saving={saving} submit={(title) =>
-                  save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, title } : item) })} />
-                <button
-                  className="orbi-icon"
-                  type="button"
-                  aria-label={`${task.title} 고정`}
-                  aria-pressed={task.pinned}
-                  aria-disabled={saving}
-                  title={task.pinned ? '고정 해제' : '고정'}
-                  onClick={() => {
-                    if (saving) return;
-                    if (!leaving) captureTaskPositions();
-                    void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, pinned: !item.pinned } : item) });
+          <ul className="orbi-list orbi-task-list" ref={taskList} onDragLeave={(event) => {
+            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setTarget(null);
+          }}>
+            {visibleTasks.map((task, index) => {
+              const previous = tasks[index - 1];
+              const next = tasks[index + 1];
+              const canMoveUp = previous?.pinned === task.pinned;
+              const canMoveDown = next?.pinned === task.pinned;
+              return (
+                <li
+                  key={task.id}
+                  className="orbi-task-row orbi-motion-item"
+                  data-motion-position={task.id}
+                  data-exiting={leaving?.task.id === task.id || undefined}
+                  data-drop={target?.id === task.id ? target.position : undefined}
+                  inert={leaving?.task.id === task.id}
+                  onDragOver={(event) => {
+                    const destination = allowDrop(event, task);
+                    if (!destination) return;
+                    event.dataTransfer.dropEffect = 'move';
+                    if (target?.id !== task.id || target.position !== destination.position) {
+                      setTarget({ id: task.id, position: destination.position });
+                    }
+                  }}
+                  onDrop={(event) => {
+                    const destination = allowDrop(event, task);
+                    setTarget(null);
+                    dragged.current = null;
+                    if (destination) void reorder(destination.source, task, destination.position);
                   }}
                 >
-                  <Pin size={15} aria-hidden="true" />
-                </button>
-                <button
-                  className="orbi-icon"
-                  type="button"
-                  aria-label={`${task.title} 삭제`}
-                  aria-disabled={saving || Boolean(leaving)}
-                  title="삭제"
-                  onClick={(event) => void removeTask(task, index, event.currentTarget.closest<HTMLElement>('.orbi-task-row'))}
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
+                  {(canMoveUp || canMoveDown) && <TaskOrder title={task.title} busy={saving || Boolean(leaving)}
+                    canMoveUp={canMoveUp} canMoveDown={canMoveDown}
+                    move={async (position, grip) => {
+                      const neighbor = position === 'before' ? previous : next;
+                      if (neighbor) await reorder(task, neighbor, position, grip);
+                    }}
+                    startDrag={(event) => {
+                      dragged.current = task;
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('application/x-orbi-task', task.id);
+                      const row = event.currentTarget.closest('li');
+                      if (row) event.dataTransfer.setDragImage(row, 18, row.offsetHeight / 2);
+                    }}
+                    endDrag={() => { dragged.current = null; setTarget(null); }} />}
+                  <label className="orbi-task-label" data-completed={task.completed}>
+                    <input
+                      type="checkbox"
+                      className="orbi-check"
+                      aria-label={task.title}
+                      checked={task.completed}
+                      disabled={date > today}
+                      title={date > today ? '예정일에 완료할 수 있어요' : undefined}
+                      aria-disabled={saving}
+                      onChange={(event) => {
+                        if (saving) return;
+                        const completed = event.currentTarget.checked;
+                        void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, completed } : item) });
+                      }}
+                    />
+                    <span className="orbi-task-text">{task.title}<TaskDeadline task={task} today={today} /></span>
+                  </label>
+                  <EditRecord kind="할 일" task={task} saving={saving} submit={async (fields) => {
+                    const next = updateTask(data.tasks, task.id, fields);
+                    if (next === data.tasks) return 'invalid-date';
+                    const saved = await save({ ...data, tasks: next });
+                    if (saved && fields.date !== task.date) requestAnimationFrame(() => taskInput.current?.focus({ preventScroll: true }));
+                    return saved;
+                  }} />
+                  <button
+                    className="orbi-icon"
+                    type="button"
+                    aria-label={`${task.title} 고정`}
+                    aria-pressed={task.pinned}
+                    aria-disabled={saving}
+                    title={task.pinned ? '고정 해제' : '고정'}
+                    onClick={() => {
+                      if (saving) return;
+                      if (!leaving) captureTaskPositions();
+                      void save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, pinned: !item.pinned } : item) });
+                    }}
+                  >
+                    <Pin size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    className="orbi-icon"
+                    type="button"
+                    aria-label={`${task.title} 삭제`}
+                    aria-disabled={saving || Boolean(leaving)}
+                    title="삭제"
+                    onClick={(event) => void removeTask(task, index, event.currentTarget.closest<HTMLElement>('.orbi-task-row'))}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

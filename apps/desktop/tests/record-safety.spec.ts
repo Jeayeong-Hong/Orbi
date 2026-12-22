@@ -99,7 +99,7 @@ test("edits completed pinned tasks and flagged notes, undoes deletes without rev
     await expect(page.getByRole("checkbox", { name: "책 읽기" })).toBeChecked();
     await button(page, "책 읽기 고정").click();
     await button(page, "책 읽기 수정").click();
-    const edit = page.getByRole("dialog").getByRole("textbox");
+    const edit = page.getByRole("dialog").getByRole("textbox", { name: "할 일 내용" });
     await expect(edit).toBeFocused();
     await edit.fill("   ");
     await expect(button(page, "수정 저장")).toBeDisabled();
@@ -123,7 +123,7 @@ test("edits completed pinned tasks and flagged notes, undoes deletes without rev
     await button(page, "새 메모를 주간 회고에 표시").click();
     await note.press("Enter");
     await button(page, "표시할 메모 수정").click();
-    await edit.fill("바뀐 메모");
+    await page.getByRole("dialog").getByRole("textbox", { name: "메모 내용" }).fill("바뀐 메모");
     await button(page, "수정 저장").click();
     await button(page, "바뀐 메모 삭제").click();
     await expect(button(page, "바뀐 메모 삭제")).toHaveCount(0);
@@ -218,7 +218,7 @@ test("retains an open edit across midnight without changing the original task da
     await input.fill("편집 전");
     await input.press("Enter");
     await button(page, "편집 전 수정").click();
-    const edit = page.getByRole("dialog").getByRole("textbox");
+    const edit = page.getByRole("dialog").getByRole("textbox", { name: "할 일 내용" });
     await edit.fill("편집 후");
     await page.clock.setFixedTime(new Date("2026-12-23T00:00:01"));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));

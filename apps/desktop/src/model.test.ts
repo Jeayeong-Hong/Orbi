@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { carryTask, localDate, offsetDate, progress, toggleCompletion, weekStart, type PlannerData } from "./model";
+import {
+  carryTask, isPlannerDate, localDate, offsetDate, progress, reorderTasks, toggleCompletion, updateTask, weekStart,
+  type PlannerData, type Task,
+} from "./model";
+
+const open: Task = { id: "open", title: "Read", date: "2025-12-31", dueOn: "2026-01-02", completed: false, pinned: true };
+const done: Task = { id: "done", title: "Review", date: "2026-01-01", completed: true, pinned: false };
 
 const data: PlannerData = {
   tasks: [
-    { id: "open", title: "Read", date: "2025-12-31", completed: false, pinned: true },
-    { id: "done", title: "Review", date: "2026-01-01", completed: true, pinned: false },
+    open,
+    done,
     { id: "future", title: "Plan", date: "2026-01-05", completed: false, pinned: false },
   ],
   routines: [
@@ -26,6 +32,13 @@ describe("desktop planner", () => {
     expect(offsetDate("2028-02-28", 1)).toBe("2028-02-29");
   });
 
+  it("accepts real planner dates within the supported years", () => {
+    for (const date of ["0001-01-01", "2000-02-29", "9998-12-31"]) expect(isPlannerDate(date), date).toBe(true);
+    for (const date of ["0000-12-31", "1900-02-29", "2026-04-31", "2026-1-01", "2026-01-01\n", "9999-01-01"]) {
+      expect(isPlannerDate(date), date).toBe(false);
+    }
+  });
+
   it("counts past scheduled occurrences after archive and excludes future activity", () => {
     const summary = progress(data, "2025-12-29", "2026-01-05", "2026-01-02");
     expect(summary).toMatchObject({ scheduled: 3, completed: 2, taskTotal: 2, taskCompleted: 1 });
@@ -38,9 +51,55 @@ describe("desktop planner", () => {
     const next = carryTask(data, "open", "2026-01-01");
     expect(next.tasks).toHaveLength(4);
     expect(next.tasks[0]).toEqual(data.tasks[0]);
-    expect(next.tasks.at(-1)).toMatchObject({ title: "Read", date: "2026-01-01", completed: false, carriedFrom: "open" });
+    expect(next.tasks.at(-1)).toMatchObject({
+      title: "Read", date: "2026-01-01", dueOn: "2026-01-02", completed: false, pinned: false, carriedFrom: "open",
+    });
     expect(carryTask(next, "open", "2026-01-01")).toBe(next);
     expect(carryTask(data, "done", "2026-01-02")).toBe(data);
+  });
+
+  it("moves a task without changing its identity, pin or deadline and can clear the deadline", () => {
+    const moved = updateTask(data.tasks, open.id, { title: "  Read again  ", date: "2026-01-03", dueOn: open.dueOn });
+    expect(moved[0]).toEqual({ ...open, title: "Read again", date: "2026-01-03" });
+    expect(moved[1]).toBe(done);
+    const cleared = updateTask(moved, open.id, { title: "Read again", date: "2026-01-03" });
+    expect(cleared[0]).not.toHaveProperty("dueOn");
+    expect(updateTask(cleared, open.id, { title: " Read again ", date: "2026-01-03" })).toBe(cleared);
+  });
+
+  it("protects completion history while allowing other edits on a completed task", () => {
+    const fields = { title: "Review notes", date: done.date, dueOn: "2025-12-30" };
+    expect(updateTask(data.tasks, done.id, { ...fields, date: "2026-01-02" })).toBe(data.tasks);
+    expect(updateTask(data.tasks, done.id, fields)[1]).toEqual({ ...done, ...fields });
+    for (const invalid of [{ date: "2026-02-30" }, { dueOn: "2026-11-31" }, { title: "  " }, { title: "x".repeat(241) }]) {
+      expect(updateTask(data.tasks, open.id, { ...fields, ...invalid })).toBe(data.tasks);
+    }
+    expect(updateTask(data.tasks, "missing", fields)).toBe(data.tasks);
+  });
+
+  it("rejects moving a carried task to a date that already has a copy of the same source", () => {
+    const carried = { ...open, id: "first-copy", date: "2026-01-01", carriedFrom: open.id };
+    const duplicate = { ...carried, id: "second-copy", date: "2026-01-02", completed: true };
+    const tasks = [open, carried, duplicate];
+    expect(updateTask(tasks, open.id, { ...open, date: carried.date })).toBe(tasks);
+    expect(updateTask(tasks, carried.id, { ...carried, date: open.date })).toBe(tasks);
+    expect(updateTask(tasks, carried.id, { ...carried, date: duplicate.date })).toBe(tasks);
+    expect(updateTask(tasks, carried.id, { ...carried, date: "2026-01-03" })[1]).toEqual({ ...carried, date: "2026-01-03" });
+  });
+
+  it("reorders the same day and pin group without shifting unrelated tasks", () => {
+    const sameDayUnpinned = { ...open, id: "unpinned", pinned: false };
+    const middle = { ...open, id: "middle" };
+    const last = { ...open, id: "last" };
+    const tasks = [open, sameDayUnpinned, middle, done, last];
+    const moved = reorderTasks(tasks, last.id, open.id, "before");
+    [last, sameDayUnpinned, open, done, middle].forEach((task, index) => expect(moved[index]).toBe(task));
+    const movedBack = reorderTasks(moved, last.id, middle.id, "after");
+    tasks.forEach((task, index) => expect(movedBack[index]).toBe(task));
+    expect(reorderTasks(tasks, middle.id, open.id, "after")).toBe(tasks);
+    for (const invalidTarget of [open.id, sameDayUnpinned.id, done.id, "missing"]) {
+      expect(reorderTasks(tasks, open.id, invalidTarget, "before")).toBe(tasks);
+    }
   });
 
   it("toggles only scheduled dates that have arrived", () => {

@@ -1,14 +1,16 @@
-import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, NotebookPen, Orbit, PanelLeft, PanelLeftClose, Undo2, X } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, ListTodo, NotebookPen, Orbit, PanelLeft, PanelLeftClose, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dashboard } from './Dashboard';
 import { localDate, progress, weekStart, type PlannerData } from './model';
 import { Records } from './Records';
 import { WeeklyReview } from './WeeklyReview';
+import { Unfinished } from './Unfinished';
 import type { SaveOptions, Undo } from './planner-ui';
 import './styles.css';
 
 const destinations = [
   { id: 'today', label: '오늘', icon: CalendarDays },
+  { id: 'unfinished', label: '미완료', icon: ListTodo },
   { id: 'review', label: '주간 회고', icon: NotebookPen },
   { id: 'records', label: '달성 기록', icon: ChartNoAxesColumnIncreasing },
 ] as const;
@@ -183,6 +185,7 @@ export default function App({ data, commit, storage }: {
             navigate('records');
           }} />}
           {screen === 'review' && <WeeklyReview {...viewProps} />}
+          {screen === 'unfinished' && <Unfinished {...viewProps} openDate={openRecordDate} />}
           {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
         </div>
         {undo && (

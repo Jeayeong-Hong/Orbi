@@ -30,6 +30,7 @@ function encode(data) {
       routine.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7);
   }
   if (!data || !rows(data.tasks, (task) => id(task.id) && date(task.date) && label(task.title, 240) &&
+    (task.dueOn === undefined || (date(task.dueOn) && task.dueOn >= "0001-01-01" && task.dueOn <= "9998-12-31")) &&
     bool(task.completed) && bool(task.pinned) && (task.carriedFrom === undefined || id(task.carriedFrom)), entryId) ||
     !rows(data.notes, (note) => id(note.id) && date(note.date) && label(note.text, 2000) && bool(note.forReview), entryId) ||
     !rows(data.routines, validRoutine, entryId) ||
