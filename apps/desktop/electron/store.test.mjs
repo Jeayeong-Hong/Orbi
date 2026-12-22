@@ -97,3 +97,45 @@ it("restores a version 1 backup whose tasks have no deadline", () => {
     db.close();
   }
 });
+
+it("restores version 1 routine history with adjacent and zero-length versions", () => {
+  const db = openStore(":memory:");
+  try {
+    const legacy = { id: "walk", title: "Walk", startsOn: "2025-12-31", endsOn: "2026-01-02", weekdays: [3] };
+    const empty = { ...legacy, id: "empty", seriesId: legacy.id, startsOn: "2026-01-02" };
+    const active = { id: "active", seriesId: legacy.id, title: "Long walk", startsOn: "2026-01-02", weekdays: [5] };
+    const emptyDuringActive = { ...empty, id: "another-empty", startsOn: "2026-01-03", endsOn: "2026-01-03" };
+    const planner = {
+      ...db.load(),
+      routines: [active, legacy, empty, emptyDuringActive],
+      completions: [{ routineId: legacy.id, date: "2025-12-31" }, { routineId: active.id, date: "2026-01-02" }],
+    };
+    const backup = JSON.parse(JSON.stringify({ version: 1, planner }));
+    db.restore(backup.planner);
+    expect(db.load()).toEqual(planner);
+    expect(db.load().routines[1]).not.toHaveProperty("seriesId");
+  } finally {
+    db.close();
+  }
+});
+
+it("rejects a malformed routine backup without overwriting the saved snapshot or drafts", () => {
+  const db = openStore(":memory:");
+  try {
+    const legacy = { id: "walk", title: "Walk", startsOn: "2025-12-31", endsOn: "2026-01-03", weekdays: [3] };
+    const saved = { ...db.load(), routines: [legacy] };
+    db.save(saved);
+    db.writeDraft("task:2026-01-02", "Keep this draft");
+    const overlapping = { id: "overlap", seriesId: legacy.id, title: "Long walk", startsOn: "2026-01-02", weekdays: [5] };
+
+    expect(() => db.restore({ ...saved, routines: [overlapping, legacy] })).toThrow();
+    expect(() => db.restore({ ...saved, routines: [overlapping, { ...legacy, endsOn: undefined }] })).toThrow();
+    for (const seriesId of ["", "invalid id", null, 42, "x".repeat(101)]) {
+      expect(() => db.restore({ ...saved, routines: [{ ...overlapping, seriesId }] })).toThrow();
+    }
+    expect(db.load()).toEqual(saved);
+    expect(db.drafts().entries).toEqual({ "task:2026-01-02": "Keep this draft" });
+  } finally {
+    db.close();
+  }
+});

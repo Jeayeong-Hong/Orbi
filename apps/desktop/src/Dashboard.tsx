@@ -1,12 +1,15 @@
 import {
   Archive, Check, ChevronLeft, ChevronRight, Flag,
-  History, ListChecks, NotebookPen, Pin, Plus, Repeat, Trash2,
+  History, ListChecks, NotebookPen, Pencil, Pin, Play, Plus, Repeat, Trash2,
 } from 'lucide-react';
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { AchievementSummary } from './AchievementSummary';
 import { useDraft } from './Drafts';
 import { EditRecord } from './EditRecord';
-import { carryTask, isScheduled, offsetDate, reorderTasks, toggleCompletion, updateTask, weekDates, weekStart, type Task } from './model';
+import {
+  carryTask, isScheduled, latestRoutines, offsetDate, reorderTasks, restartRoutine,
+  reviseRoutine, routineRevisionDate, routineSeries, toggleCompletion, updateTask, weekDates, weekStart, type Routine, type Task,
+} from './model';
 import { TaskDeadline } from './TaskDeadline';
 import { TaskOrder } from './TaskOrder';
 import { allowsMotion, collapseRow, useReorderMotion } from './motion';
@@ -406,13 +409,18 @@ function Routines({ data, today, date, saving, save, days, currentWeek }: DayPro
   currentWeek: boolean;
 }) {
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Routine | null>(null);
   const [formVersion, setFormVersion] = useState(0);
   const latestForm = useRef(0);
   const disclosure = useRef<HTMLButtonElement>(null);
   const formWrap = useRef<HTMLDivElement>(null);
+  const latest = latestRoutines(data.routines);
+  const active = new Set(latest.filter((routine) => !routine.endsOn).map((routine) => routine.id));
+  const activeSeries = new Set(latest.filter((routine) => !routine.endsOn).map(routineSeries));
+  const archived = latest.filter((routine) => routine.endsOn);
   const routines = data.routines.filter((routine) => (
     days.some((day) => isScheduled(routine, day)) ||
-    (currentWeek && routine.startsOn <= today && !routine.endsOn)
+    (currentWeek && active.has(routine.id))
   ));
   const completed = new Set(data.completions.map(({ routineId, date }) => `${routineId}/${date}`));
 
@@ -463,25 +471,31 @@ function Routines({ data, today, date, saving, save, days, currentWeek }: DayPro
               <tr key={routine.id} className="orbi-motion-item">
                 <th scope="row">
                   <span className="orbi-routine-name">
-                    <span>{routine.title}</span>
-                    {currentWeek && routine.startsOn <= today && !routine.endsOn && (
-                      <button
-                        className="orbi-icon"
-                        type="button"
-                        aria-label={`${routine.title} 루틴 종료`}
-                        aria-disabled={saving}
-                        title="루틴 종료"
-                        onClick={(event) => {
-                          if (saving) return;
-                          if (event.currentTarget === document.activeElement) disclosure.current?.focus({ preventScroll: true });
-                          void save({
-                            ...data,
-                            routines: data.routines.map((item) => item.id === routine.id ? { ...item, endsOn: offsetDate(today, 1) } : item),
-                          }, { undo: { kind: 'routine', item: routine } });
-                        }}
-                      >
-                        <Archive size={14} aria-hidden="true" />
-                      </button>
+                    <span>{routine.title}
+                      {currentWeek && active.has(routine.id) && routine.startsOn > today && <small>{formatDate(routine.startsOn)} 시작</small>}
+                      {currentWeek && !active.has(routine.id) && activeSeries.has(routineSeries(routine)) && <small>이전 규칙</small>}
+                    </span>
+                    {currentWeek && active.has(routine.id) && (
+                      <span className="orbi-routine-controls">
+                        <button className="orbi-icon" type="button" aria-label={`${routine.title} 루틴 수정`}
+                          aria-disabled={saving} title="루틴 수정" onClick={() => { if (!saving) setEditing(routine); }}>
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>
+                        <button className="orbi-icon" type="button" aria-label={`${routine.title} 루틴 종료`}
+                          aria-disabled={saving} title="루틴 종료" onClick={(event) => {
+                            if (saving) return;
+                            if (event.currentTarget === document.activeElement) disclosure.current?.focus({ preventScroll: true });
+                            // Keep any already recorded dates, even after a clock change or backup restore.
+                            const startsAfterToday = routine.startsOn > today;
+                            const hasCompletions = data.completions.some((item) => item.routineId === routine.id);
+                            const endsOn = startsAfterToday && !hasCompletions ? routine.startsOn : routineRevisionDate(data, routine, today);
+                            void save({
+                              ...data, routines: data.routines.map((item) => item.id === routine.id ? { ...item, endsOn } : item),
+                            }, { undo: { kind: 'routine', item: routine } });
+                          }}>
+                          <Archive size={14} aria-hidden="true" />
+                        </button>
+                      </span>
                     )}
                   </span>
                 </th>
@@ -513,11 +527,98 @@ function Routines({ data, today, date, saving, save, days, currentWeek }: DayPro
           </tbody>
         </table>
       </div>
+      {currentWeek && archived.length > 0 && (
+        <details className="orbi-routine-archive">
+          <summary>종료한 루틴 <span>{archived.length}개</span></summary>
+          <ul className="orbi-list">
+            {archived.map((routine) => (
+              <li key={routine.id}>
+                <span>{routine.title}</span>
+                <button type="button" className="orbi-subtle-button" disabled={saving}
+                  aria-label={`${routine.title} 루틴 다시 시작`} onClick={async () => {
+                    const next = restartRoutine(data, routine.id, today);
+                    if (await save(next)) disclosure.current?.focus({ preventScroll: true });
+                  }}>
+                  <Play size={13} aria-hidden="true" />다시 시작
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {editing && <RoutineEditor data={data} routine={editing} today={today} saving={saving} save={save} close={() => {
+        setEditing(null);
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body) disclosure.current?.focus({ preventScroll: true });
+        });
+      }} />}
     </section>
   );
 }
 
 const allWeekdays = [1, 2, 3, 4, 5, 6, 7];
+
+function RoutineWeekdays({ selected, select }: { selected: number[]; select: (days: number[]) => void }) {
+  return (
+    <div className="orbi-weekday-picker" role="group" aria-label="반복 요일">
+      <button className="orbi-day-option" type="button" aria-pressed={selected.length === 7} onClick={() => select(allWeekdays)}>매일</button>
+      {allWeekdays.map((day, index) => (
+        <button
+          key={day}
+          className="orbi-day-option"
+          type="button"
+          aria-pressed={selected.includes(day)}
+          aria-label={`${weekdays[index]}요일`}
+          onClick={() => select(selected.includes(day) ? selected.filter((item) => item !== day) : [...selected, day].sort((a, b) => a - b))}
+        >
+          {weekdays[index]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RoutineEditor({ data, routine, today, saving, save, close }: PlannerViewProps & { routine: Routine; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState(routine.title);
+  const [selected, select] = useState(routine.weekdays);
+  const [error, setError] = useState(false);
+  const applyOn = routineRevisionDate(data, routine, today);
+  const changed = title.trim() !== routine.title || allWeekdays.some((day) => selected.includes(day) !== routine.weekdays.includes(day));
+  const canSave = changed && Boolean(title.trim()) && selected.length > 0;
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    dialog.current?.querySelector('input')?.select();
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving || !canSave) return;
+    const next = reviseRoutine(data, routine.id, { title, weekdays: selected }, today);
+    if (await save(next)) dialog.current?.close();
+    else setError(true);
+  }
+
+  return (
+    <dialog ref={dialog} className="orbi-editor" aria-label="루틴 수정" onClose={close}
+      onCancel={(event) => { if (saving) event.preventDefault(); }}>
+      <form onSubmit={submit}>
+        <h2>루틴 수정</h2>
+        <div className="orbi-inline-form">
+          <input aria-label="루틴 이름" value={title} onChange={(event) => setTitle(event.target.value)} readOnly={saving} maxLength={240} required />
+        </div>
+        <fieldset disabled={saving}><RoutineWeekdays selected={selected} select={select} /></fieldset>
+        <p className="orbi-panel-meta">{formatDate(applyOn, true)}부터 적용</p>
+        {error && <p role="alert">변경 사항을 저장하지 못했어요. 다시 시도해 주세요.</p>}
+        <div className="orbi-editor-actions">
+          <button type="button" className="orbi-subtle-button" disabled={saving} onClick={() => dialog.current?.close()}>취소</button>
+          <button type="submit" className="orbi-button" disabled={saving || !canSave}>변경 저장</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
 
 function RoutineForm({ data, date, saving, save, close }: Omit<DayProps, 'today'> & { close: () => void }) {
   const [title, setTitle] = useState('');
@@ -538,21 +639,7 @@ function RoutineForm({ data, date, saving, save, close }: Omit<DayProps, 'today'
           <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="루틴 이름" placeholder="루틴 이름" maxLength={240} required />
           <button className="orbi-button" type="submit" disabled={selected.length === 0}>만들기</button>
         </div>
-        <div className="orbi-weekday-picker" role="group" aria-label="반복 요일">
-          <button className="orbi-day-option" type="button" aria-pressed={selected.length === 7} onClick={() => select(allWeekdays)}>매일</button>
-          {allWeekdays.map((day, index) => (
-            <button
-              key={day}
-              className="orbi-day-option"
-              type="button"
-              aria-pressed={selected.includes(day)}
-              aria-label={`${weekdays[index]}요일`}
-              onClick={() => select((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day].sort((a, b) => a - b))}
-            >
-              {weekdays[index]}
-            </button>
-          ))}
-        </div>
+        <RoutineWeekdays selected={selected} select={select} />
       </fieldset>
     </form>
   );

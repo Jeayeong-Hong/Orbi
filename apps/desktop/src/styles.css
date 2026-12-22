@@ -287,7 +287,14 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
 .orbi-routine-table tbody > tr:last-child > * { border-bottom: 0; }
 .orbi-routine-table td.orbi-routine-empty { padding: 20px 4px; font-size: 13px; color: var(--orbi-muted); }
 .orbi-routine-name { display: flex; align-items: center; justify-content: space-between; gap: 3px; font-weight: 650; }
-.orbi-routine-name > .orbi-icon { width: 26px; height: 28px; }
+.orbi-routine-name small { display: block; color: var(--orbi-muted); font-size: 11px; font-weight: 500; }
+.orbi-routine-controls { display: flex; flex: none; }
+.orbi-routine-controls > .orbi-icon { width: 26px; height: 28px; }
+.orbi-routine-archive { margin: 0 var(--orbi-panel-inset) 12px; padding: 8px 0; border-top: 1px solid var(--orbi-line); }
+.orbi-routine-archive summary { width: fit-content; cursor: pointer; color: var(--orbi-muted); font-size: 13px; }
+.orbi-routine-archive summary span { margin-inline-start: 5px; }
+.orbi-routine-archive li { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
+.orbi-routine-archive li + li { border-top: 1px solid var(--orbi-line); }
 .orbi-routine-dash { display: inline-block; width: 8px; height: 1px; background: var(--orbi-quiet); vertical-align: middle; }
 .orbi-routine-cell { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--orbi-strong); border-radius: 7px; background: var(--orbi-soft); vertical-align: middle; }
 .orbi-routine-cell:hover:not(:disabled, [aria-disabled='true'], [aria-pressed='true']) { background: var(--orbi-hover); border-color: var(--orbi-accent); }
@@ -365,6 +372,7 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
   .orbi-date-tile { min-width: 0; width: clamp(27px, 9vw, 47px); min-height: 49px; }
   .orbi-date-tile > strong { font-size: 16px; }
   .orbi-routine-cell { width: 22px; height: 22px; }
+  .orbi-routine-name { flex-direction: column; align-items: start; }
   .orbi-year-chart { column-gap: 2px; }
   .orbi-year-month { font-size: 10px; }
 }

@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import {
-  carryTask, isPlannerDate, localDate, offsetDate, progress, reorderTasks, toggleCompletion, updateTask, weekStart,
+  carryTask, isPlannerDate, isScheduled, latestRoutines, localDate, offsetDate, progress, reorderTasks, restartRoutine,
+  reviseRoutine, routineRevisionDate, routineSeries, toggleCompletion, updateTask, weekStart,
   type PlannerData, type Task,
 } from "./model";
 
 const open: Task = { id: "open", title: "Read", date: "2025-12-31", dueOn: "2026-01-02", completed: false, pinned: true };
 const done: Task = { id: "done", title: "Review", date: "2026-01-01", completed: true, pinned: false };
+const closedRoutine = { id: "old", title: "Walk", weekdays: [3, 5], startsOn: "2025-12-01", endsOn: "2026-01-03" };
+const activeRoutine = { id: "new", title: "Read", weekdays: [4, 7], startsOn: "2026-01-01" };
 
 const data: PlannerData = {
   tasks: [
@@ -13,10 +16,7 @@ const data: PlannerData = {
     done,
     { id: "future", title: "Plan", date: "2026-01-05", completed: false, pinned: false },
   ],
-  routines: [
-    { id: "old", title: "Walk", weekdays: [3, 5], startsOn: "2025-12-01", endsOn: "2026-01-03" },
-    { id: "new", title: "Read", weekdays: [4, 7], startsOn: "2026-01-01" },
-  ],
+  routines: [closedRoutine, activeRoutine],
   completions: [
     { routineId: "old", date: "2025-12-31" },
     { routineId: "new", date: "2026-01-01" },
@@ -108,5 +108,92 @@ describe("desktop planner", () => {
     const next = toggleCompletion(data, "old", "2026-01-02", "2026-01-02");
     expect(next.completions).toContainEqual({ routineId: "old", date: "2026-01-02" });
     expect(toggleCompletion(next, "old", "2026-01-02", "2026-01-02").completions).toEqual(data.completions);
+  });
+
+  it("revises an active routine after today and re-edits its pending version in place", () => {
+    const routine = activeRoutine;
+    const fields = { title: "  Read again  ", weekdays: [4, 5] };
+    const revised = reviseRoutine(data, routine.id, fields, "2026-01-01");
+    const pending = latestRoutines(revised.routines)[1];
+    assert(pending);
+
+    expect(routineSeries(routine)).toBe(routine.id);
+    expect(routineRevisionDate(data, routine, "2026-01-01")).toBe("2026-01-02");
+    expect(revised.routines[1]).toEqual({ ...routine, endsOn: "2026-01-02" });
+    expect(pending.id).not.toBe(routine.id);
+    expect(pending).toMatchObject({ seriesId: routine.id, title: "Read again", weekdays: [4, 5], startsOn: "2026-01-02" });
+    expect(revised.completions).toBe(data.completions);
+    expect(progress(revised, "2026-01-01", "2026-01-01", "2026-01-01")).toEqual(
+      progress(data, "2026-01-01", "2026-01-01", "2026-01-01"),
+    );
+    expect(routineRevisionDate(revised, pending, "2026-01-01")).toBe(pending.startsOn);
+    expect(reviseRoutine(revised, pending.id, { ...fields, weekdays: [5, 4] }, "2026-01-01")).toBe(revised);
+
+    const edited = reviseRoutine(revised, pending.id, { title: "Read more", weekdays: [5] }, "2026-01-01");
+    expect(edited.routines).toEqual([
+      closedRoutine, revised.routines[1], { ...pending, title: "Read more", weekdays: [5] },
+    ]);
+    expect(reviseRoutine(edited, routine.id, fields, "2026-01-01")).toBe(edited);
+    for (const invalid of [{ title: " " }, { title: "a".repeat(241) }, { weekdays: [] }, { weekdays: [3, 3] }, { weekdays: [0, 8] }, { weekdays: [2.5] }]) {
+      expect(reviseRoutine(edited, pending.id, { ...fields, ...invalid }, "2026-01-01")).toBe(edited);
+    }
+
+    const completed = toggleCompletion(edited, pending.id, "2026-01-02", "2026-01-02");
+    const next = reviseRoutine(completed, pending.id, { title: "Read daily", weekdays: [5, 6, 7] }, "2026-01-02");
+    const successor = latestRoutines(next.routines)[1];
+    assert(successor);
+    expect(successor.id).not.toBe(pending.id);
+    expect(successor).toMatchObject({ seriesId: routine.id, startsOn: "2026-01-03" });
+    expect(next.routines[2]).toMatchObject({ id: pending.id, title: "Read more", endsOn: "2026-01-03" });
+    expect(next.completions).toContainEqual({ routineId: pending.id, date: "2026-01-02" });
+  });
+
+  it("splits after all stored completions even when the version has yet to start", () => {
+    const routine = activeRoutine;
+    const completions = [...data.completions, { routineId: routine.id, date: "2026-01-04" }];
+    const original = { ...data, completions };
+    const revised = reviseRoutine(original, routine.id, { title: "Read on Mondays", weekdays: [1] }, "2025-12-31");
+    const successor = latestRoutines(revised.routines)[1];
+    assert(successor);
+
+    expect(routineRevisionDate(original, routine, "2025-12-31")).toBe("2026-01-05");
+    expect(revised.completions).toBe(completions);
+    expect(revised.routines[1]).toEqual({ ...routine, endsOn: "2026-01-05" });
+    expect(successor).toMatchObject({ seriesId: routine.id, startsOn: "2026-01-05" });
+    expect(successor.id).not.toBe(routine.id);
+    expect(progress(revised, "2026-01-04", "2026-01-05", "2026-01-05")).toMatchObject({ scheduled: 2, completed: 1 });
+  });
+
+  it("restarts the latest closed version without scheduling dates in the gap", () => {
+    const closed = closedRoutine;
+    const restarted = restartRoutine(data, closed.id, "2026-01-08");
+    const successor = latestRoutines(restarted.routines)[0];
+    assert(successor);
+
+    expect(restarted.routines[0]).toBe(closed);
+    expect(restarted.completions).toBe(data.completions);
+    expect(successor).toMatchObject({ seriesId: closed.id, title: closed.title, weekdays: closed.weekdays, startsOn: "2026-01-08" });
+    expect(successor.id).not.toBe(closed.id);
+    expect(successor.endsOn).toBeUndefined();
+    expect(isScheduled(successor, "2026-01-07")).toBe(false);
+    expect(isScheduled(successor, "2026-01-09")).toBe(true);
+    expect(restartRoutine(restarted, closed.id, "2026-01-08")).toBe(restarted);
+    expect(restartRoutine(restarted, successor.id, "2026-01-08")).toBe(restarted);
+    expect(latestRoutines(restartRoutine(data, closed.id, "2026-01-02").routines)[0]?.startsOn).toBe(closed.endsOn);
+  });
+
+  it("selects versions by effective date while preserving the first position of each series", () => {
+    const empty = { ...closedRoutine, startsOn: "2026-01-03", endsOn: "2026-01-03" };
+    const unrelated = activeRoutine;
+    const restarted = restartRoutine({ ...data, routines: [empty, unrelated], completions: [] }, empty.id, "2026-01-03");
+    const [successor] = latestRoutines(restarted.routines);
+    assert(successor);
+    expect(successor).toMatchObject({ seriesId: empty.id, startsOn: empty.startsOn });
+    expect(successor.id).not.toBe(empty.id);
+    expect(latestRoutines([successor, unrelated, empty])).toEqual([successor, unrelated]);
+    const emptyDuringSuccessor = { ...empty, startsOn: "2026-01-04", endsOn: "2026-01-04" };
+    expect(latestRoutines([successor, unrelated, emptyDuringSuccessor])).toEqual([successor, unrelated]);
+    const earlier = { ...empty, id: "earlier", seriesId: empty.id, startsOn: "2026-01-01" };
+    expect(latestRoutines([empty, unrelated, earlier])).toEqual([empty, unrelated]);
   });
 });

@@ -1,7 +1,7 @@
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, ListTodo, NotebookPen, Orbit, PanelLeft, PanelLeftClose, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dashboard } from './Dashboard';
-import { localDate, progress, weekStart, type PlannerData } from './model';
+import { localDate, progress, routineSeries, weekStart, type PlannerData } from './model';
 import { Records } from './Records';
 import { WeeklyReview } from './WeeklyReview';
 import { Unfinished } from './Unfinished';
@@ -81,6 +81,10 @@ export default function App({ data, commit, storage }: {
       if (saved && options?.undo) setUndo(options.undo);
       if (saved && undo?.kind === 'task' && undo.item.carriedFrom &&
         next.tasks.some((t) => t.date === undo.item.date && t.carriedFrom === undo.item.carriedFrom) && !options?.undo) {
+        setUndo(null);
+      }
+      if (saved && undo?.kind === 'routine' && !options?.undo &&
+        next.routines.some((item) => !item.endsOn && routineSeries(item) === routineSeries(undo.item))) {
         setUndo(null);
       }
       setSaveError(!saved);

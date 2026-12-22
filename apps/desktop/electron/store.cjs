@@ -20,10 +20,25 @@ function rows(values, validate, key) {
     new Set(values.map(key)).size === values.length;
 }
 
+function validateRoutineRanges(routines) {
+  const ordered = routines.filter((routine) => routine.startsOn !== routine.endsOn)
+    .sort((left, right) => left.startsOn.localeCompare(right.startsOn));
+  const previousBySeries = new Map();
+  for (const routine of ordered) {
+    const series = routine.seriesId ?? routine.id;
+    const previous = previousBySeries.get(series);
+    if (previous && (previous.endsOn === undefined || routine.startsOn < previous.endsOn)) {
+      throw new Error("Overlapping routine versions");
+    }
+    previousBySeries.set(series, routine);
+  }
+}
+
 function encode(data) {
   const entryId = (entry) => entry.id;
   function validRoutine(routine) {
-    return id(routine.id) && label(routine.title, 240) && date(routine.startsOn) &&
+    return id(routine.id) && (routine.seriesId === undefined || id(routine.seriesId)) &&
+      label(routine.title, 240) && date(routine.startsOn) &&
       (routine.endsOn === undefined || (date(routine.endsOn) && routine.endsOn >= routine.startsOn)) &&
       Array.isArray(routine.weekdays) && routine.weekdays.length > 0 &&
       new Set(routine.weekdays).size === routine.weekdays.length &&
@@ -39,6 +54,7 @@ function encode(data) {
       text(review.wins, 12000) && text(review.change, 12000) && text(review.next, 12000), (review) => review.week)) {
     throw new Error("Invalid planner data");
   }
+  validateRoutineRanges(data.routines);
   const routines = new Map(data.routines.map((routine) => [routine.id, routine]));
   for (const completion of data.completions) {
     const routine = routines.get(completion.routineId);
