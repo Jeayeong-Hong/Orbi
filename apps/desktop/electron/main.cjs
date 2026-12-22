@@ -6,6 +6,7 @@ const path = require("node:path");
 const { clearTimeout, setTimeout } = require("node:timers");
 const { pathToFileURL } = require("node:url");
 const { MAX_BYTES, openStore, recoverStore, validatePlanner } = require("./store.cjs");
+const { saveBackup } = require("./auto-backup.cjs");
 const { createUpdateController } = require("./update-controller.cjs");
 const { orbiUpdateQa } = require("../package.json");
 
@@ -14,6 +15,9 @@ const indexUrl = pathToFileURL(indexPath).href;
 let window;
 let store;
 let databasePath;
+let backupDirectory;
+let lastBackupDay;
+let pendingBackup;
 let backupInProgress = false;
 let updates;
 
@@ -62,6 +66,7 @@ async function backup() {
 
 async function restore() {
   const selected = await dialog.showOpenDialog(window, {
+    defaultPath: backupDirectory,
     properties: ["openFile"],
     filters: [{ name: "Orbi 백업", extensions: ["json"] }],
   });
@@ -87,18 +92,23 @@ async function restore() {
     cancelId: 0,
     title: "Orbi 백업 복원",
     message: "현재 기록을 선택한 백업으로 교체할까요?",
-    detail: "현재 기록을 보관하려면 먼저 백업을 내보내세요.",
+    detail: "읽을 수 있는 현재 기록은 복원 전에 자동 백업합니다. 작성 중인 초안은 백업에 포함되지 않으며 복원 시 삭제됩니다.",
   });
   if (response !== 1) return null;
+  let current;
   try {
-    getStore().load();
+    current = getStore().load();
   } catch {
     store?.close();
     store = undefined;
     recoverStore(databasePath, backupData.planner);
+    pendingBackup = undefined;
     return getStore().load();
   }
-  getStore().save(backupData.planner);
+  // A failed safety copy must never be treated as a damaged database.
+  saveBackup(backupDirectory, current, "restore");
+  getStore().restore(backupData.planner);
+  pendingBackup = undefined;
   return backupData.planner;
 }
 
@@ -153,10 +163,33 @@ async function createWindow() {
   const directory = app.getPath("userData");
   await mkdir(directory, { recursive: true });
   databasePath = path.join(directory, "planner.sqlite");
+  backupDirectory = path.join(directory, "backups");
   register("planner:load", () => getStore().load());
-  register("planner:save", (data) => {
+  register("planner:drafts", () => getStore().drafts());
+  register("planner:draft", (key, value) => {
     if (backupInProgress || installInProgress()) throw new Error("An operation is already running");
-    getStore().save(data);
+    getStore().writeDraft(key, value);
+  });
+  register("planner:save", (data, draftKey) => {
+    if (backupInProgress || installInProgress()) throw new Error("An operation is already running");
+    const now = new Date();
+    const day = now.toDateString();
+    const previous = lastBackupDay !== day && !pendingBackup ? getStore().load() : null;
+    getStore().save(data, draftKey);
+    if (previous) {
+      const hasHistory = previous.tasks.length || previous.notes.length || previous.routines.length || previous.reviews.length;
+      pendingBackup = { data: hasHistory ? previous : data, now };
+    }
+    if (pendingBackup) {
+      try {
+        saveBackup(backupDirectory, pendingBackup.data, "daily", pendingBackup.now);
+        lastBackupDay = pendingBackup.now.toDateString();
+        pendingBackup = undefined;
+      } catch {
+        return { backedUp: false };
+      }
+    }
+    return { backedUp: true };
   });
   register("planner:backup", () => runBackup(backup));
   register("planner:restore", () => runBackup(restore));

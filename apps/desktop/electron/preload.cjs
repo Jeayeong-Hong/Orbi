@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("orbi", {
   load: () => ipcRenderer.invoke("planner:load"),
-  save: (data) => ipcRenderer.invoke("planner:save", data),
+  drafts: () => ipcRenderer.invoke("planner:drafts"),
+  writeDraft: (key, value) => ipcRenderer.invoke("planner:draft", key, value),
+  save: (data, draftKey) => ipcRenderer.invoke("planner:save", data, draftKey),
   backup: () => ipcRenderer.invoke("planner:backup"),
   restore: () => ipcRenderer.invoke("planner:restore"),
   update: {

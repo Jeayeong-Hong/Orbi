@@ -50,12 +50,44 @@ function encode(data) {
   return json;
 }
 
+function validateDraft(key, value) {
+  const match = typeof key === "string" && /^(task|note|review):(\d{4}-\d{2}-\d{2})$/.exec(key);
+  if (!match || !date(match[2]) || (match[1] === "review" && new Date(match[2]).getUTCDay() !== 1)) {
+    throw new Error("Invalid draft key");
+  }
+  if (value === null) return;
+  if (match[1] === "task" && text(value, 240)) return;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid draft");
+  const size = Object.keys(value).length;
+  if (match[1] === "note" && size === 2 && text(value.text, 2000) && bool(value.forReview)) return;
+  if (match[1] === "review" && size === 3 && text(value.wins, 12000) &&
+    text(value.change, 12000) && text(value.next, 12000)) return;
+  throw new Error("Invalid draft");
+}
+
 function openStore(databasePath) {
   const db = new DatabaseSync(databasePath);
   try {
     db.exec("CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
+    db.exec("CREATE TABLE IF NOT EXISTS drafts (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     const read = db.prepare("SELECT data FROM planner WHERE id = 1");
     const write = db.prepare("INSERT INTO planner VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data");
+    const putDraft = db.prepare("INSERT OR REPLACE INTO drafts VALUES (?, ?)");
+    const removeDraft = db.prepare("DELETE FROM drafts WHERE key = ?");
+    function commit(data, draftKey, restoring) {
+      const json = encode(data);
+      if (draftKey !== undefined) validateDraft(draftKey, null);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        write.run(json);
+        if (restoring) db.exec("DELETE FROM drafts");
+        else if (draftKey !== undefined) removeDraft.run(draftKey);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    }
     return {
       load: () => {
         const row = read.get();
@@ -64,7 +96,27 @@ function openStore(databasePath) {
         encode(data);
         return data;
       },
-      save: (data) => write.run(encode(data)),
+      drafts: () => {
+        const entries = {};
+        let damaged = false;
+        for (const row of db.prepare("SELECT key, value FROM drafts").all()) {
+          try {
+            const value = JSON.parse(row.value);
+            validateDraft(row.key, value);
+            if (value !== null) entries[row.key] = value;
+          } catch {
+            damaged = true;
+          }
+        }
+        return { entries, damaged };
+      },
+      writeDraft: (key, value) => {
+        validateDraft(key, value);
+        if (value === null) removeDraft.run(key);
+        else putDraft.run(key, JSON.stringify(value));
+      },
+      save: (data, draftKey) => commit(data, draftKey, false),
+      restore: (data) => commit(data, undefined, true),
       close: () => db.close(),
     };
   } catch (error) {
