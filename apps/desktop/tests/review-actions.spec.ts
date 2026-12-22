@@ -29,6 +29,7 @@ test("carries a saved review action into the next week's review as a completed t
     const openName = `${title} 계획일 열기`;
     const open = button(openName).or(page.getByRole("link", { name: openName, exact: true }));
     await expect(open).toBeVisible();
+    await expect(open).toBeFocused();
     await expect(add).toHaveCount(0);
     await open.click();
 
@@ -38,6 +39,14 @@ test("carries a saved review action into the next week's review as a completed t
     await expect(tasks.getByRole("checkbox")).toHaveCount(1);
     const task = tasks.getByRole("checkbox", { name: title, exact: true });
     await expect(task).toBeDisabled();
+    await button(`${title} 삭제`).click();
+    await expect(button("실행 취소")).toBeVisible();
+    await review.click();
+    await add.click();
+    await expect(open).toBeVisible();
+    await expect(button("실행 취소")).toHaveCount(0);
+    await open.click();
+    await expect(tasks.getByRole("checkbox")).toHaveCount(1);
 
     await page.clock.setFixedTime(new Date(`${monday}T12:00:00`));
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));

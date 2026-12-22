@@ -1,6 +1,6 @@
 import { ArrowUpRight, ListPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { offsetDate, weekDates, type Task } from './model';
+import { localDate, offsetDate, weekDates, type Task } from './model';
 import { formatDate, type PlannerViewProps } from './planner-ui';
 import { linkedReviewTasks, reviewActionTitles, scheduleReviewAction } from './review-plan';
 
@@ -13,15 +13,22 @@ export function ReviewPlan({ data, week, today, saving, save, openDate }: Props)
   const next = reviewActionTitles(data, week);
   const linked = linkedReviewTasks(data, week);
   const [message, setMessage] = useState('');
-  const dateField = useRef<HTMLSelectElement>(null);
+  const [error, setError] = useState('');
+  const dateLinks = useRef(new Map<string, HTMLButtonElement>());
 
   async function schedule(action: string) {
     if (!date || saving) return;
-    const planned = scheduleReviewAction(data, week, action, date, today);
+    const now = localDate();
+    if (date < now) {
+      setError('선택한 계획일이 지났어요. 날짜를 다시 선택해 주세요.');
+      return;
+    }
+    setError('');
+    const planned = scheduleReviewAction(data, week, action, date, now);
     if (await save(planned)) {
       setMessage(`${action} · ${formatDate(date)}에 등록했어요.`);
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body) dateField.current?.focus({ preventScroll: true });
+        if (document.activeElement === document.body) dateLinks.current.get(action)?.focus();
       });
     }
   }
@@ -35,7 +42,7 @@ export function ReviewPlan({ data, week, today, saving, save, openDate }: Props)
       {date ? (
         <label className="orbi-review-date">
           다음 주 계획일
-          <select ref={dateField} value={date} disabled={saving} onChange={(event) => setChoice(event.target.value)}>
+          <select value={date} disabled={saving} onChange={(event) => { setChoice(event.target.value); setError(''); }}>
             {dates.map((day) => <option key={day} value={day}>{formatDate(day, true)}</option>)}
           </select>
         </label>
@@ -44,7 +51,10 @@ export function ReviewPlan({ data, week, today, saving, save, openDate }: Props)
         {next.map((action) => {
           const task = linked.get(action);
           return task
-            ? <ReviewTaskRow key={action} task={task} openDate={openDate} />
+            ? <ReviewTaskRow key={action} task={task} openDate={openDate} linkRef={(node) => {
+              if (node) dateLinks.current.set(action, node);
+              else dateLinks.current.delete(action);
+            }} />
             : (
               <li key={action}>
                 <span>{action}{action.length > 240 && <small>회고에서 240자 이하로 줄여 주세요.</small>}</span>
@@ -56,18 +66,23 @@ export function ReviewPlan({ data, week, today, saving, save, openDate }: Props)
             );
         })}
       </ul>
+      {error && <p role="alert" className="orbi-quiet-empty">{error}</p>}
       <p role="status" className="orbi-sr-only">{message}</p>
     </section>
   );
 }
 
-function ReviewTaskRow({ task, openDate }: { task: Task; openDate: Props['openDate'] }) {
+function ReviewTaskRow({ task, openDate, linkRef }: {
+  task: Task;
+  openDate: Props['openDate'];
+  linkRef?: (node: HTMLButtonElement | null) => void;
+}) {
   return (
     <li>
       <span><span>{task.title}</span>
         <small><time dateTime={task.date}>{formatDate(task.date, true)}</time> · <span>{task.completed ? '완료' : '미완료'}</span></small>
       </span>
-      <button className="orbi-icon" type="button" aria-label={`${task.title} 계획일 열기`}
+      <button ref={linkRef} className="orbi-icon" type="button" aria-label={`${task.title} 계획일 열기`}
         title="계획일 열기" onClick={() => openDate(task.date)}>
         <ArrowUpRight size={16} aria-hidden="true" />
       </button>

@@ -78,12 +78,17 @@ export default function App({ data, commit, storage }: {
     setSaveError(false);
     try {
       const saved = await commit(next, options?.draftKey);
-      if (saved && options?.undo) setUndo(options.undo);
-      if (saved && undo?.kind === 'task' && undo.item.carriedFrom &&
-        next.tasks.some((t) => t.date === undo.item.date && t.carriedFrom === undo.item.carriedFrom) && !options?.undo) {
-        setUndo(null);
-      }
-      if (saved && undo?.kind === 'routine' && !options?.undo &&
+      if (saved && options?.undo) {
+        setUndo(options.undo);
+      } else if (saved && undo?.kind === 'task') {
+        const { date: deletedDate, carriedFrom, reviewSource } = undo.item;
+        const carriedAgain = carriedFrom && next.tasks.some((task) => task.date === deletedDate && task.carriedFrom === carriedFrom);
+        const plannedAgain = reviewSource && next.tasks.some((task) => (
+          !task.carriedFrom && task.reviewSource?.week === reviewSource.week && task.reviewSource.action === reviewSource.action &&
+          !data.tasks.some((previous) => previous.id === task.id)
+        ));
+        if (carriedAgain || plannedAgain) setUndo(null);
+      } else if (saved && undo?.kind === 'routine' &&
         next.routines.some((item) => !item.endsOn && routineSeries(item) === routineSeries(undo.item))) {
         setUndo(null);
       }
