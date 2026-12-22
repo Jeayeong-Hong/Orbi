@@ -11,6 +11,7 @@ export type Task = {
 export type Note = { id: string; date: string; text: string; forReview: boolean };
 export type Routine = { id: string; seriesId?: string; title: string; startsOn: string; endsOn?: string; weekdays: number[] };
 export type Completion = { routineId: string; date: string };
+export type RoutineTotal = { id: string; title: string; scheduled: number; completed: number };
 export type Review = { week: string; wins: string; change: string; next: string };
 export type PlannerData = { tasks: Task[]; notes: Note[]; routines: Routine[]; completions: Completion[]; reviews: Review[] };
 
@@ -183,15 +184,34 @@ export function toggleCompletion(data: PlannerData, routineId: string, date: str
 export function progress(data: PlannerData, start: string, end: string, today = localDate()) {
   const days: { date: string; scheduled: number; completed: number }[] = [];
   const completionKeys = new Set(data.completions.map(({ routineId, date }) => `${routineId}:${date}`));
+  const totals = new Map<string, RoutineTotal>();
   let scheduled = 0;
   let completed = 0;
   for (let date = start; date <= end; date = offsetDate(date, 1)) {
     const routines = date <= today ? data.routines.filter((routine) => isScheduled(routine, date)) : [];
-    const count = routines.filter(({ id }) => completionKeys.has(`${id}:${date}`)).length;
+    let count = 0;
+    for (const routine of routines) {
+      const id = routineSeries(routine);
+      const total = totals.get(id) ?? { id, title: routine.title, scheduled: 0, completed: 0 };
+      total.title = routine.title;
+      total.scheduled += 1;
+      if (completionKeys.has(`${routine.id}:${date}`)) {
+        count += 1;
+        total.completed += 1;
+      }
+      totals.set(id, total);
+    }
     days.push({ date, scheduled: routines.length, completed: count });
     scheduled += routines.length;
     completed += count;
   }
   const tasks = data.tasks.filter(({ date }) => date >= start && date <= end && date <= today);
-  return { scheduled, completed, taskTotal: tasks.length, taskCompleted: tasks.filter((task) => task.completed).length, days };
+  return {
+    scheduled,
+    completed,
+    taskTotal: tasks.length,
+    taskCompleted: tasks.filter((task) => task.completed).length,
+    routineTotals: [...totals.values()],
+    days,
+  };
 }

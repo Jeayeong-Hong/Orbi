@@ -196,4 +196,18 @@ describe("desktop planner", () => {
     const earlier = { ...empty, id: "earlier", seriesId: empty.id, startsOn: "2026-01-01" };
     expect(latestRoutines([empty, unrelated, earlier])).toEqual([empty, unrelated]);
   });
+
+  it("summarizes each routine across rule changes and excludes the restart gap and future dates", () => {
+    const first = { id: "walk", title: "Walk", startsOn: "2026-01-01", endsOn: "2026-01-03", weekdays: [4, 5] };
+    const later = { id: "walk-new", seriesId: first.id, title: "Long walk", startsOn: "2026-01-05", weekdays: [1, 2, 3] };
+    const snapshot: PlannerData = {
+      ...data, tasks: [], routines: [first, later],
+      completions: [{ routineId: first.id, date: "2026-01-01" }, { routineId: later.id, date: "2026-01-05" }],
+    };
+    expect(progress(snapshot, "2026-01-01", "2026-01-31", "2026-01-05").routineTotals)
+      .toEqual([{ id: first.id, title: later.title, scheduled: 3, completed: 2 }]);
+    expect(progress(snapshot, "2026-01-01", "2026-01-31", "2026-01-02").routineTotals)
+      .toEqual([{ id: first.id, title: first.title, scheduled: 2, completed: 1 }]);
+    expect(progress(snapshot, "2026-01-03", "2026-01-04", "2026-01-05").routineTotals).toEqual([]);
+  });
 });

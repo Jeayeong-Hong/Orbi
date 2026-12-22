@@ -48,6 +48,19 @@ test("changes future routine rules and restarts a routine without changing recor
     await button("저녁 산책 루틴 다시 시작").click();
     await expect(button("실행 취소")).toHaveCount(0);
     await expect(scheduled).toHaveAttribute("aria-pressed", "true");
+    await button("달성 기록").click();
+    const breakdown = page.getByRole("region", { name: "루틴별 달성" });
+    const row = breakdown.getByRole("listitem").filter({ hasText: "저녁 산책" });
+    await expect(row.getByText("2 / 2회")).toBeVisible();
+    await expect(breakdown.getByRole("listitem")).toHaveCount(1);
+    await button("올해").click();
+    await expect(row.getByText("2 / 2회")).toBeVisible();
+    await button("월간").click();
+    await button("이전 달").click();
+    await expect(page.getByRole("heading", { name: "2026년 11월" })).toBeVisible();
+    await expect(breakdown.getByText("이 기간에 예정된 루틴이 없어요.")).toBeVisible();
+    await button("다음 달").click();
+    await expect(row.getByText("2 / 2회")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   } finally {
     await app.close();

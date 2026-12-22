@@ -1,6 +1,6 @@
 import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { offsetDate, progress, weekDates } from './model';
+import { offsetDate, progress, weekDates, type RoutineTotal } from './model';
 import { useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
@@ -32,6 +32,15 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
     setView(next);
   }
   const { year, month } = period;
+  const firstMonth = year <= 1 && month === 1;
+  const lastMonth = year >= 9998 && month === 12;
+
+  function shiftMonth(direction: -1 | 1) {
+    const next = month + direction;
+    if (next < 1) setPeriod({ year: year - 1, month: 12 });
+    else if (next > 12) setPeriod({ year: year + 1, month: 1 });
+    else setPeriod({ year, month: next });
+  }
 
   const summaries = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
@@ -53,6 +62,17 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
     taskCompleted: total.taskCompleted + summary.taskCompleted,
   }), { scheduled: 0, completed: 0, taskTotal: 0, taskCompleted: 0 });
 
+  const byYear = new Map<string, RoutineTotal>();
+  if (view === 'year') {
+    for (const row of summaries.flatMap((summary) => summary.routineTotals)) {
+      const previous = byYear.get(row.id);
+      byYear.set(row.id, {
+        ...row, scheduled: (previous?.scheduled ?? 0) + row.scheduled, completed: (previous?.completed ?? 0) + row.completed,
+      });
+    }
+  }
+  const routineTotals = view === 'year' ? [...byYear.values()] : selected.routineTotals;
+
   const firstWeekOffset = weekDates(selected.start).indexOf(selected.start);
   const calendar = [ ...Array<undefined>(firstWeekOffset).fill(undefined), ...selected.days ];
   const weeks = Array.from({ length: Math.ceil(calendar.length / 7) }, (_, index) => calendar.slice(index * 7, index * 7 + 7));
@@ -61,7 +81,16 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
         <section key="month" className="orbi-panel" data-motion-position="month" aria-labelledby="orbi-month-title">
           <div className="orbi-panel-heading">
             <h2 id="orbi-month-title" className="orbi-motion-region" key={selected.start}><CalendarDays aria-hidden="true" />{year}년 {month}월</h2>
-            <span className="orbi-panel-meta">루틴 기록 · 할 일 예정</span>
+            <div className="orbi-period" role="group" aria-label="달력 월 선택">
+              <button className="orbi-icon" type="button" aria-label="이전 달" disabled={firstMonth}
+                onClick={() => { shiftMonth(-1); showView('month'); }}>
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              <button className="orbi-icon" type="button" aria-label="다음 달" disabled={lastMonth}
+                onClick={() => { shiftMonth(1); showView('month'); }}>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="orbi-metrics">
             <Metric label="루틴 달성률" completed={selected.completed} total={selected.scheduled} />
@@ -157,7 +186,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
             <button className="orbi-day-option" type="button" aria-pressed={view === 'year'} onClick={() => showView('year')}>{year === currentYear ? '올해' : '연간'}</button>
           </div>
           <div className="orbi-period" role="group" aria-label="기록 연도 선택">
-            <button className="orbi-icon" type="button" aria-label="이전 해" onClick={() => setPeriod({ year: year - 1, month })}>
+            <button className="orbi-icon" type="button" aria-label="이전 해" disabled={year <= 1} onClick={() => setPeriod({ year: year - 1, month })}>
               <ChevronLeft size={18} aria-hidden="true" />
             </button>
             <span aria-live="polite">{year}년</span>
@@ -170,7 +199,31 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
       <div className="orbi-records-layout" ref={layout}>
         {view === 'month' ? [calendarPanel, yearPanel] : [yearPanel, calendarPanel]}
       </div>
+      <RoutineBreakdown rows={routineTotals} period={view === 'year' ? `${year}년` : `${year}년 ${month}월`} />
     </>
+  );
+}
+
+function RoutineBreakdown({ rows, period }: { rows: RoutineTotal[]; period: string }) {
+  return (
+    <section className="orbi-panel orbi-routine-breakdown" aria-labelledby="orbi-routine-breakdown-title">
+      <div className="orbi-panel-heading">
+        <h2 id="orbi-routine-breakdown-title">루틴별 달성</h2>
+        <span className="orbi-panel-meta" aria-live="polite">{period}</span>
+      </div>
+      {rows.length === 0 ? <p className="orbi-quiet-empty">이 기간에 예정된 루틴이 없어요.</p> : (
+        <ul className="orbi-list">
+          {rows.map(({ id, title, scheduled, completed }) => (
+            <li key={id}>
+              <span>{title}</span>
+              <progress aria-label={`${title} 달성률`} value={completed} max={scheduled} />
+              <span>{completed} / {scheduled}회</span>
+              <strong>{percentage(completed, scheduled)}%</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
