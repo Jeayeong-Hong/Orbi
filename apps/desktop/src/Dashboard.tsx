@@ -4,14 +4,15 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { AchievementSummary } from './AchievementSummary';
+import { useDraft } from './Drafts';
+import { EditRecord } from './EditRecord';
 import { carryTask, isScheduled, offsetDate, toggleCompletion, weekDates, weekStart, type Task } from './model';
 import { allowsMotion, collapseRow, useReorderMotion } from './motion';
 import { formatDate, weekdays, type PlannerViewProps } from './planner-ui';
 
 type DayProps = PlannerViewProps & { date: string };
 
-export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }: DayProps & {
-  draftKey: string;
+export function Dashboard({ date, selectDate, openRecords, ...props }: DayProps & {
   selectDate: (date: string) => void;
   openRecords: (annual: boolean) => void;
 }) {
@@ -20,6 +21,7 @@ export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }:
   const isToday = date === today;
   const currentWeek = weekStart(date) === weekStart(today);
   const nextWeekDate = offsetDate(date, 7);
+  const plannedDays = new Set(props.data.tasks.filter((task) => task.date > today).map((task) => task.date));
 
   return (
     <>
@@ -41,7 +43,7 @@ export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }:
               aria-label={formatDate(day, true)}
               aria-current={day === today ? 'date' : undefined}
               aria-pressed={day === date}
-              disabled={day > today}
+              data-planned={plannedDays.has(day) || undefined}
               onClick={() => selectDate(day)}
             >
               <span>{weekdays[index]}</span>
@@ -53,8 +55,7 @@ export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }:
             type="button"
             aria-label="다음 주"
             title="다음 주"
-            disabled={currentWeek}
-            onClick={() => selectDate(nextWeekDate > today ? today : nextWeekDate)}
+            onClick={() => selectDate(nextWeekDate)}
           >
             <ChevronRight size={17} aria-hidden="true" />
           </button>
@@ -62,21 +63,21 @@ export function Dashboard({ date, draftKey, selectDate, openRecords, ...props }:
       </header>
       <div className="orbi-dashboard">
         <div className="orbi-dashboard-primary">
-          <Checklist key={draftKey} {...props} date={date} />
-          <Routines {...props} days={days} currentWeek={currentWeek} />
+          <Checklist key={date} {...props} date={date} />
+          <Routines {...props} date={date} days={days} currentWeek={currentWeek && date <= today} />
         </div>
         <div className="orbi-dashboard-secondary">
           <AchievementSummary data={props.data} today={today} open={openRecords} />
-          <Yesterday key={`previous-${date}`} {...props} date={date} />
-          <Notes key={draftKey} {...props} date={date} />
+          {date <= today && <Yesterday key={`previous-${date}`} {...props} date={date} />}
+          <Notes key={date} {...props} date={date} />
         </div>
       </div>
     </>
   );
 }
 
-function Checklist({ data, date, saving, save }: DayProps) {
-  const [title, setTitle] = useState('');
+function Checklist({ data, date, today, saving, save }: DayProps) {
+  const { value: title, change: setTitle, status, submit } = useDraft('task', date, '', save);
   const [leaving, setLeaving] = useState<{ task: Task; index: number } | null>(null);
   const taskInput = useRef<HTMLInputElement>(null);
   const [taskList, captureTaskPositions] = useReorderMotion<HTMLUListElement>();
@@ -92,14 +93,13 @@ function Checklist({ data, date, saving, save }: DayProps) {
     event.preventDefault();
     if (!title.trim() || saving) return;
     const task = { id: crypto.randomUUID(), title: title.trim(), date, completed: false, pinned: false };
-    if (await save({ ...data, tasks: [...data.tasks, task] })) {
-      setTitle((current) => current === title ? '' : current);
-    }
+    await submit({ ...data, tasks: [...data.tasks, task] });
   }
 
   async function removeTask(task: Task, index: number, row: HTMLElement | null) {
     if (saving || leaving) return;
     const next = { ...data, tasks: data.tasks.filter((item) => item.id !== task.id) };
+    const remove = () => save(next, { undo: { kind: 'task', item: task, index: data.tasks.indexOf(task) } });
     if (row?.contains(document.activeElement)) {
       const nextControl = row.nextElementSibling?.querySelector<HTMLInputElement>(".orbi-check")
         ?? row.previousElementSibling?.querySelector<HTMLInputElement>(".orbi-check")
@@ -107,7 +107,7 @@ function Checklist({ data, date, saving, save }: DayProps) {
       nextControl?.focus();
     }
     if (!row || !allowsMotion()) {
-      await save(next);
+      await remove();
       return;
     }
 
@@ -115,7 +115,7 @@ function Checklist({ data, date, saving, save }: DayProps) {
     const finished = animation.finished.catch(() => undefined);
     setLeaving({ task, index });
     try {
-      if (await save(next)) await finished;
+      if (await remove()) await finished;
       else animation.cancel();
     } finally {
       setLeaving(null);
@@ -126,7 +126,10 @@ function Checklist({ data, date, saving, save }: DayProps) {
     <section className="orbi-panel orbi-checklist orbi-motion-region" aria-labelledby="orbi-checklist-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-checklist-title"><ListChecks aria-hidden="true" />할 일</h2>
-        <span className="orbi-count" aria-label={`할 일 ${tasks.length}개 중 ${completed}개 완료`}>{completed} / {tasks.length}</span>
+        {status && <span className="orbi-panel-meta">{status}</span>}
+        {date > today
+          ? <span className="orbi-count">예정 {tasks.length}개</span>
+          : <span className="orbi-count" aria-label={`할 일 ${tasks.length}개 중 ${completed}개 완료`}>{completed} / {tasks.length}</span>}
       </div>
       <div className="orbi-task-content">
         {visibleTasks.length === 0 ? (
@@ -150,6 +153,8 @@ function Checklist({ data, date, saving, save }: DayProps) {
                     type="checkbox"
                     className="orbi-check"
                     checked={task.completed}
+                    disabled={date > today}
+                    title={date > today ? '예정일에 완료할 수 있어요' : undefined}
                     aria-disabled={saving}
                     onChange={(event) => {
                       if (saving) return;
@@ -159,6 +164,8 @@ function Checklist({ data, date, saving, save }: DayProps) {
                   />
                   <span>{task.title}</span>
                 </label>
+                <EditRecord kind="할 일" text={task.title} saving={saving} submit={(title) =>
+                  save({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? { ...item, title } : item) })} />
                 <button
                   className="orbi-icon"
                   type="button"
@@ -253,22 +260,22 @@ function Yesterday({ data, date, today, saving, save }: DayProps) {
 const emptyNote = { text: '', forReview: false };
 
 function Notes({ data, date, saving, save }: DayProps) {
-  const [draft, setDraft] = useState(emptyNote);
+  const { value: draft, change: setDraft, status, submit } = useDraft('note', date, emptyNote, save);
+  const noteInput = useRef<HTMLInputElement>(null);
   const notes = data.notes.filter((note) => note.date === date);
 
   async function addNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.text.trim() || saving) return;
     const note = { ...draft, id: crypto.randomUUID(), text: draft.text.trim(), date };
-    if (await save({ ...data, notes: [...data.notes, note] })) {
-      setDraft((current) => current === draft ? emptyNote : current);
-    }
+    await submit({ ...data, notes: [...data.notes, note] });
   }
 
   return (
     <section className="orbi-panel orbi-motion-region" aria-labelledby="orbi-notes-title">
       <div className="orbi-panel-heading">
         <h2 id="orbi-notes-title"><NotebookPen aria-hidden="true" />한 줄 메모</h2>
+        {status && <span className="orbi-panel-meta">{status}</span>}
       </div>
       {notes.length === 0 ? (
         <p className="orbi-quiet-empty">기억해 둘 일을 한 줄로 남겨 보세요.</p>
@@ -277,6 +284,8 @@ function Notes({ data, date, saving, save }: DayProps) {
           {notes.map((note) => (
             <li className="orbi-note-row orbi-motion-item" key={note.id}>
               <span>{note.text}</span>
+              <EditRecord kind="메모" text={note.text} saving={saving} submit={(text) =>
+                save({ ...data, notes: data.notes.map((item) => item.id === note.id ? { ...item, text } : item) })} />
               <button
                 className="orbi-icon orbi-flag"
                 type="button"
@@ -288,12 +297,21 @@ function Notes({ data, date, saving, save }: DayProps) {
               >
                 <Flag size={16} aria-hidden="true" />
               </button>
+              <button className="orbi-icon" type="button" aria-label={`${note.text} 삭제`} title="메모 삭제"
+                aria-disabled={saving} onClick={(event) => {
+                  if (saving) return;
+                  if (event.currentTarget === document.activeElement) noteInput.current?.focus({ preventScroll: true });
+                  void save({ ...data, notes: data.notes.filter((item) => item.id !== note.id) },
+                    { undo: { kind: 'note', item: note, index: data.notes.indexOf(note) } });
+                }}>
+                <Trash2 size={15} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>
       )}
       <form className="orbi-inline-form orbi-note-form" onSubmit={addNote}>
-        <input value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} aria-label="새 한 줄 메모" placeholder="한 줄 남기기" maxLength={2000} required />
+        <input ref={noteInput} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} aria-label="새 한 줄 메모" placeholder="한 줄 남기기" maxLength={2000} required />
         <button
           className="orbi-icon orbi-flag"
           type="button"
@@ -310,7 +328,7 @@ function Notes({ data, date, saving, save }: DayProps) {
   );
 }
 
-function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewProps & {
+function Routines({ data, today, date, saving, save, days, currentWeek }: DayProps & {
   days: string[];
   currentWeek: boolean;
 }) {
@@ -350,7 +368,7 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
       </div>
       {currentWeek && <div ref={formWrap} className="orbi-routine-disclosure" id="orbi-routine-disclosure" data-open={adding} inert={!adding}>
         <div>
-          <RoutineForm key={formVersion} data={data} today={today} saving={saving} save={save} close={() => {
+          <RoutineForm key={formVersion} data={data} date={date} saving={saving} save={save} close={() => {
             if (formVersion !== latestForm.current) return;
             if (formWrap.current?.contains(document.activeElement)) disclosure.current?.focus({ preventScroll: true });
             setAdding(false);
@@ -380,10 +398,14 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
                         aria-label={`${routine.title} 루틴 종료`}
                         aria-disabled={saving}
                         title="루틴 종료"
-                        onClick={() => void save({
-                          ...data,
-                          routines: data.routines.map((item) => item.id === routine.id ? { ...item, endsOn: offsetDate(today, 1) } : item),
-                        })}
+                        onClick={(event) => {
+                          if (saving) return;
+                          if (event.currentTarget === document.activeElement) disclosure.current?.focus({ preventScroll: true });
+                          void save({
+                            ...data,
+                            routines: data.routines.map((item) => item.id === routine.id ? { ...item, endsOn: offsetDate(today, 1) } : item),
+                          }, { undo: { kind: 'routine', item: routine } });
+                        }}
                       >
                         <Archive size={14} aria-hidden="true" />
                       </button>
@@ -424,20 +446,21 @@ function Routines({ data, today, saving, save, days, currentWeek }: PlannerViewP
 
 const allWeekdays = [1, 2, 3, 4, 5, 6, 7];
 
-function RoutineForm({ data, today, saving, save, close }: PlannerViewProps & { close: () => void }) {
+function RoutineForm({ data, date, saving, save, close }: Omit<DayProps, 'today'> & { close: () => void }) {
   const [title, setTitle] = useState('');
   const [selected, select] = useState(allWeekdays);
 
   async function addRoutine(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || selected.length === 0 || saving) return;
-    const routine = { id: crypto.randomUUID(), title: title.trim(), startsOn: today, weekdays: selected };
+    const routine = { id: crypto.randomUUID(), title: title.trim(), startsOn: date, weekdays: selected };
     if (await save({ ...data, routines: [...data.routines, routine] })) close();
   }
 
   return (
     <form className="orbi-routine-form" id="orbi-routine-form" onSubmit={addRoutine}>
       <fieldset disabled={saving}>
+        <p className="orbi-panel-meta">{formatDate(date, true)}부터 시작</p>
         <div className="orbi-inline-form">
           <input value={title} onChange={(event) => setTitle(event.target.value)} aria-label="루틴 이름" placeholder="루틴 이름" maxLength={240} required />
           <button className="orbi-button" type="submit" disabled={selected.length === 0}>만들기</button>

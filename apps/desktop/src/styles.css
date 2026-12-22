@@ -168,7 +168,10 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
 .orbi-date-tile:hover:not(:disabled, [aria-pressed='true']) { background: var(--orbi-raised); }
 .orbi-date-tile[aria-pressed='true'] { background: var(--orbi-accent); color: var(--orbi-on-accent); }
 .orbi-date-tile[aria-pressed='true'] > strong { color: inherit; }
-.orbi-date-tile:disabled > strong { color: var(--orbi-quiet); }
+.orbi-date-tile[data-planned] { position: relative; }
+.orbi-date-tile[data-planned]::after { content: ''; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.orbi-planned-count { font-size: 10px; color: var(--orbi-accent); }
+.orbi-task-label:has(input:disabled) { cursor: default; }
 .orbi-period > span { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 68px; padding: 0 4px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .orbi-period { border-radius: 13px; }
 .orbi-record-controls { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -243,6 +246,15 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
 .orbi-inline-form input { flex: 1; min-width: 0; padding: 5px 4px; border: 0; border-radius: 4px; background: transparent; font-size: 13px; }
 .orbi-inline-form:focus-within { border-color: var(--orbi-focus); }
 .orbi-inline-form input:focus-visible { outline-offset: 0; }
+.orbi-editor { width: min(440px, calc(100vw - 40px)); padding: 24px; border: 1px solid var(--orbi-line); border-radius: var(--orbi-panel-radius); background: var(--orbi-paper); color: var(--orbi-ink); }
+.orbi-editor::backdrop { background: rgb(6 7 12 / 65%); }
+.orbi-editor form { display: grid; gap: 18px; }
+.orbi-editor h2 { font-size: 18px; }
+.orbi-editor [role="alert"] { color: var(--orbi-danger); }
+.orbi-editor-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.orbi-undo { position: sticky; bottom: 14px; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; max-width: 100%; margin: 16px auto 0; padding: 8px 10px 8px 16px; background: var(--orbi-raised); border: 1px solid var(--orbi-strong); border-radius: 14px; box-shadow: 0 6px 20px #0003; font-size: 13px; }
+.orbi-undo .orbi-subtle-button { color: var(--orbi-accent); }
+.orbi-routine-form .orbi-panel-meta { margin-bottom: 8px; }
 .orbi-shell :where(input, textarea)::placeholder { color: var(--orbi-quiet); opacity: 1; }
 
 .orbi-table-wrap { padding: 0 var(--orbi-panel-inset) 16px; }

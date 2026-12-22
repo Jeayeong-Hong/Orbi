@@ -41,6 +41,10 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
   });
   const selected = summaries[month - 1];
   if (!selected) return null;
+  const planned = new Map<string, number>();
+  for (const task of data.tasks) {
+    if (task.date > today) planned.set(task.date, (planned.get(task.date) ?? 0) + 1);
+  }
 
   const annual = summaries.reduce((total, summary) => ({
     scheduled: total.scheduled + summary.scheduled,
@@ -57,14 +61,14 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
         <section key="month" className="orbi-panel" data-motion-position="month" aria-labelledby="orbi-month-title">
           <div className="orbi-panel-heading">
             <h2 id="orbi-month-title" className="orbi-motion-region" key={selected.start}><CalendarDays aria-hidden="true" />{year}년 {month}월</h2>
-            <span className="orbi-panel-meta">루틴 달력</span>
+            <span className="orbi-panel-meta">루틴 기록 · 할 일 예정</span>
           </div>
           <div className="orbi-metrics">
             <Metric label="루틴 달성률" completed={selected.completed} total={selected.scheduled} />
             <Metric label="할 일 완료율" completed={selected.taskCompleted} total={selected.taskTotal} />
           </div>
           <table className="orbi-calendar">
-            <caption className="orbi-sr-only">{year}년 {month}월의 일별 루틴 기록</caption>
+            <caption className="orbi-sr-only">{year}년 {month}월의 루틴 기록과 예정된 할 일</caption>
             <thead><tr>{weekdays.map((day) => <th key={day} scope="col">{day}</th>)}</tr></thead>
             <tbody className="orbi-motion-region" key={selected.start}>
               {weeks.map((week, weekIndex) => (
@@ -73,6 +77,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
                     const day = week[dayIndex];
                     if (!day) return <td key={weekday} />;
                     const future = day.date > today;
+                    const count = planned.get(day.date) ?? 0;
                     let state: (typeof calendarStates)[number] = calendarStates[0];
                     if (day.scheduled > 0) {
                       if (day.completed === 0) state = calendarStates[1];
@@ -82,13 +87,14 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
 
                     return (
                       <td key={weekday}>
-                        <button type="button" className="orbi-calendar-day orbi-calendar-button" aria-current={day.date === today ? 'date' : undefined} data-future={future} disabled={future} onClick={() => openDate(day.date)}>
+                        <button type="button" className="orbi-calendar-day orbi-calendar-button" aria-current={day.date === today ? 'date' : undefined} data-future={future} onClick={() => openDate(day.date)}>
                           <time dateTime={day.date} aria-hidden="true">{Number(day.date.slice(8))}</time>
+                          {count > 0 && <span className="orbi-planned-count" aria-hidden="true">예정 {count}</span>}
                           {!future && <span className="orbi-calendar-detail" aria-hidden="true">
                             <span className="orbi-calendar-mark" data-state={state.id} />
                             {day.scheduled > 0 && <span>{day.completed}/{day.scheduled}</span>}
                           </span>}
-                          <span className="orbi-sr-only">{formatDate(day.date, true)} {future ? '미래 날짜' : `${state.label}${day.scheduled > 0 ? `, ${day.scheduled}회 중 ${day.completed}회 완료` : ''}`}</span>
+                          <span className="orbi-sr-only">{formatDate(day.date, true)} {future ? `예정된 할 일 ${count}개` : `${state.label}${day.scheduled > 0 ? `, ${day.scheduled}회 중 ${day.completed}회 완료` : ''}`}</span>
                         </button>
                       </td>
                     );
@@ -155,7 +161,7 @@ export function Records({ data, today, openDate, initiallyAnnual }: Pick<Planner
               <ChevronLeft size={18} aria-hidden="true" />
             </button>
             <span aria-live="polite">{year}년</span>
-            <button className="orbi-icon" type="button" aria-label="다음 해" disabled={year >= currentYear} onClick={() => setPeriod({ year: year + 1, month })}>
+            <button className="orbi-icon" type="button" aria-label="다음 해" disabled={year >= 9998} onClick={() => setPeriod({ year: year + 1, month })}>
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>

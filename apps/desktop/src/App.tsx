@@ -1,9 +1,10 @@
-import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, NotebookPen, Orbit, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumnIncreasing, ChevronRight, NotebookPen, Orbit, PanelLeft, PanelLeftClose, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Dashboard } from './Dashboard';
 import { localDate, progress, weekStart, type PlannerData } from './model';
 import { Records } from './Records';
 import { WeeklyReview } from './WeeklyReview';
+import type { SaveOptions, Undo } from './planner-ui';
 import './styles.css';
 
 const destinations = [
@@ -16,20 +17,20 @@ type Screen = (typeof destinations)[number]['id'];
 
 export default function App({ data, commit, storage }: {
   data: PlannerData;
-  commit: (next: PlannerData) => Promise<boolean>;
+  commit: (next: PlannerData, draftKey?: string) => Promise<boolean>;
   storage: ReactNode;
 }) {
-  const [today, setToday] = useState(localDate);
+  const [{ today, selected }, setCalendar] = useState(() => ({ today: localDate(), selected: null as string | null }));
   const [screen, setScreen] = useState<Screen>('today');
-  const [historicalDate, setHistoricalDate] = useState<string | null>(null);
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1100px)').matches);
   const [railPreference, setRailPreference] = useState<boolean | null>(null);
   const [annualRecords, setAnnualRecords] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [undo, setUndo] = useState<Undo | null>(null);
   const writeInProgress = useRef(false);
   const main = useRef<HTMLElement>(null);
-  const date = historicalDate ?? today;
+  const date = selected ?? today;
   const expanded = railPreference ?? wide;
   const screenLabel = destinations.find(({ id }) => id === screen)?.label;
   const week = progress(data, weekStart(today), today, today);
@@ -44,7 +45,15 @@ export default function App({ data, commit, storage }: {
   }, []);
 
   useEffect(() => {
-    const refresh = () => setToday(localDate());
+    const refresh = () => {
+      const now = localDate();
+      const editing = Boolean(document.querySelector('.orbi-editor[open]'));
+      setCalendar((current) => {
+        if (current.today === now) return current;
+        const pinned = current.selected ?? (editing ? current.today : null);
+        return { today: now, selected: pinned === now ? null : pinned };
+      });
+    };
     const timer = window.setInterval(refresh, 1000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
@@ -56,17 +65,22 @@ export default function App({ data, commit, storage }: {
   }, []);
 
   function selectDate(day: string) {
-    setHistoricalDate(day === today ? null : day);
+    setCalendar({ today, selected: day === today ? null : day });
   }
 
-  async function save(next: PlannerData) {
+  async function save(next: PlannerData, options?: SaveOptions) {
     // Each write replaces the snapshot. A second write must use the committed data.
     if (writeInProgress.current || next === data) return false;
     writeInProgress.current = true;
     setSaving(true);
     setSaveError(false);
     try {
-      const saved = await commit(next);
+      const saved = await commit(next, options?.draftKey);
+      if (saved && options?.undo) setUndo(options.undo);
+      if (saved && undo?.kind === 'task' && undo.item.carriedFrom &&
+        next.tasks.some((t) => t.date === undo.item.date && t.carriedFrom === undo.item.carriedFrom) && !options?.undo) {
+        setUndo(null);
+      }
       setSaveError(!saved);
       return saved;
     } catch {
@@ -75,6 +89,24 @@ export default function App({ data, commit, storage }: {
     } finally {
       writeInProgress.current = false;
       setSaving(false);
+    }
+  }
+
+  async function undoLast() {
+    if (!undo || saving) return;
+    const next = { ...data };
+    if (undo.kind === 'task') {
+      next.tasks = [...data.tasks];
+      next.tasks.splice(undo.index, 0, undo.item);
+    } else if (undo.kind === 'note') {
+      next.notes = [...data.notes];
+      next.notes.splice(undo.index, 0, undo.item);
+    } else {
+      next.routines = data.routines.map((item) => item.id === undo.item.id ? undo.item : item);
+    }
+    if (await save(next)) {
+      setUndo(null);
+      main.current?.focus({ preventScroll: true });
     }
   }
 
@@ -109,7 +141,10 @@ export default function App({ data, commit, storage }: {
               aria-label={label}
               aria-current={screen === id ? 'page' : undefined}
               title={expanded ? undefined : label}
-              onClick={() => navigate(id)}
+              onClick={() => {
+                if (id === 'today') selectDate(today);
+                navigate(id);
+              }}
             >
               <span className="orbi-nav-icon"><Icon size={18} aria-hidden="true" /></span>
               <span className="orbi-rail-label" aria-hidden="true">{label}</span>
@@ -143,13 +178,25 @@ export default function App({ data, commit, storage }: {
         </header>
         {saveError && <p className="orbi-save-error orbi-motion-region" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
         <div className="orbi-screen" data-screen={screen} key={screen}>
-          {screen === 'today' && <Dashboard {...viewProps} date={date} draftKey={historicalDate ?? 'today'} selectDate={selectDate} openRecords={(annual) => {
+          {screen === 'today' && <Dashboard {...viewProps} date={date} selectDate={selectDate} openRecords={(annual) => {
             setAnnualRecords(annual);
             navigate('records');
           }} />}
           {screen === 'review' && <WeeklyReview {...viewProps} />}
           {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
         </div>
+        {undo && (
+          <div className="orbi-undo orbi-motion-region">
+            <span role="status">{undo.kind === 'routine' ? '루틴을 종료했어요.' : undo.kind === 'note' ? '메모를 삭제했어요.' : '할 일을 삭제했어요.'}</span>
+            <button type="button" className="orbi-subtle-button" disabled={saving} onClick={undoLast}>
+              <Undo2 size={15} aria-hidden="true" />실행 취소
+            </button>
+            <button type="button" className="orbi-icon" aria-label="알림 닫기" onClick={() => {
+              setUndo(null);
+              main.current?.focus({ preventScroll: true });
+            }}><X size={16} aria-hidden="true" /></button>
+          </div>
+        )}
       </main>
     </div>
   );

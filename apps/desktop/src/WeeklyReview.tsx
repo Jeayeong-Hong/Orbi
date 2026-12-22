@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Flag, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { offsetDate, weekStart, type Review } from './model';
+import { offsetDate, weekStart } from './model';
+import { useDraft } from './Drafts';
 import { formatDate, type PlannerViewProps } from './planner-ui';
 
 export function WeeklyReview(props: PlannerViewProps) {
@@ -61,17 +62,20 @@ const fields = [
 
 function ReviewEditor({ data, saving, save, week }: PlannerViewProps & { week: string }) {
   const persisted = data.reviews.find((item) => item.week === week);
-  const [draft, setDraft] = useState<Review>(persisted ?? { week, wins: '', change: '', next: '' });
+  const { value: draft, change, status, submit } = useDraft('review', week, {
+    wins: persisted?.wins ?? '', change: persisted?.change ?? '', next: persisted?.next ?? '',
+  }, save);
   const [saved, setSaved] = useState(false);
   const changed = fields.some(({ name }) => draft[name] !== (persisted?.[name] ?? ''));
 
   async function saveReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!changed || saving) return;
+    const review = { week, ...draft };
     const reviews = persisted
-      ? data.reviews.map((item) => item.week === week ? draft : item)
-      : [...data.reviews, draft];
-    if (await save({ ...data, reviews })) setSaved(true);
+      ? data.reviews.map((item) => item.week === week ? review : item)
+      : [...data.reviews, review];
+    if (await submit({ ...data, reviews })) setSaved(true);
   }
 
   return (
@@ -87,13 +91,13 @@ function ReviewEditor({ data, saving, save, week }: PlannerViewProps & { week: s
               placeholder={placeholder}
               onChange={(event) => {
                 setSaved(false);
-                setDraft({ ...draft, [name]: event.target.value });
+                change({ ...draft, [name]: event.target.value });
               }}
             />
           </label>
         ))}
         <div className="orbi-review-actions">
-          <span role="status">{saved && !changed ? '회고를 저장했어요.' : ''}</span>
+          <span role="status">{saved && !changed ? '회고를 저장했어요.' : status}</span>
           <button className="orbi-button" type="submit" disabled={!changed}><Save size={16} aria-hidden="true" />회고 저장</button>
         </div>
       </fieldset>
