@@ -20,6 +20,10 @@ function rows(values, validate, key) {
     new Set(values.map(key)).size === values.length;
 }
 
+function reviewSource(value) {
+  return value === undefined || (value && date(value.week) && new Date(value.week).getUTCDay() === 1 && label(value.action, 240));
+}
+
 function validateRoutineRanges(routines) {
   const ordered = routines.filter((routine) => routine.startsOn !== routine.endsOn)
     .sort((left, right) => left.startsOn.localeCompare(right.startsOn));
@@ -46,6 +50,7 @@ function encode(data) {
   }
   if (!data || !rows(data.tasks, (task) => id(task.id) && date(task.date) && label(task.title, 240) &&
     (task.dueOn === undefined || (date(task.dueOn) && task.dueOn >= "0001-01-01" && task.dueOn <= "9998-12-31")) &&
+    reviewSource(task.reviewSource) &&
     bool(task.completed) && bool(task.pinned) && (task.carriedFrom === undefined || id(task.carriedFrom)), entryId) ||
     !rows(data.notes, (note) => id(note.id) && date(note.date) && label(note.text, 2000) && bool(note.forReview), entryId) ||
     !rows(data.routines, validRoutine, entryId) ||

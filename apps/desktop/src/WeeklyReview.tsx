@@ -1,14 +1,16 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Flag, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { offsetDate, weekStart } from './model';
+import { offsetDate, progress, weekStart } from './model';
 import { useDraft } from './Drafts';
 import { formatDate, type PlannerViewProps } from './planner-ui';
+import { ReviewFollowUp, ReviewPlan } from './ReviewPlan';
 
-export function WeeklyReview(props: PlannerViewProps) {
+export function WeeklyReview(props: PlannerViewProps & { openDate: (date: string) => void }) {
   const { data, today } = props;
   const currentWeek = weekStart(today);
   const [week, setWeek] = useState(currentWeek);
   const end = offsetDate(week, 6);
+  const summary = progress(data, week, end, today);
   const notes = data.notes.filter((note) => note.forReview && note.date >= week && note.date <= end)
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -29,26 +31,36 @@ export function WeeklyReview(props: PlannerViewProps) {
           </button>
         </div>
       </header>
+      <section className="orbi-panel orbi-review-summary" aria-label="주간 기록 요약">
+        <dl>
+          <div><dt>완료한 할 일</dt><dd>{summary.taskCompleted} / {summary.taskTotal}개</dd></div>
+          <div><dt>완료한 루틴</dt><dd>{summary.completed} / {summary.scheduled}회</dd></div>
+        </dl>
+      </section>
       <div className="orbi-review-layout orbi-motion-region" key={week}>
         <ReviewEditor {...props} week={week} />
-        <section className="orbi-panel orbi-review-notes" aria-labelledby="orbi-review-notes">
-          <div className="orbi-panel-heading">
-            <h2 id="orbi-review-notes"><Flag aria-hidden="true" />표시한 메모</h2>
-            <span className="orbi-panel-meta">{notes.length}개</span>
-          </div>
-          {notes.length === 0 ? (
-            <p className="orbi-quiet-empty">이 주에 회고용으로 표시한 메모가 없어요.</p>
-          ) : (
-            <ul className="orbi-list orbi-review-note-list">
-              {notes.map((note) => (
-                <li key={note.id}>
-                  <time dateTime={note.date}>{formatDate(note.date)}</time>
-                  <p>{note.text}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <aside className="orbi-review-sidebar" aria-label="회고 관련 기록">
+          <ReviewFollowUp {...props} week={week} />
+          <ReviewPlan {...props} week={week} />
+          <section className="orbi-panel orbi-review-notes" aria-labelledby="orbi-review-notes">
+            <div className="orbi-panel-heading">
+              <h2 id="orbi-review-notes"><Flag aria-hidden="true" />표시한 메모</h2>
+              <span className="orbi-panel-meta">{notes.length}개</span>
+            </div>
+            {notes.length === 0 ? (
+              <p className="orbi-quiet-empty">이 주에 회고용으로 표시한 메모가 없어요.</p>
+            ) : (
+              <ul className="orbi-list orbi-review-note-list">
+                {notes.map((note) => (
+                  <li key={note.id}>
+                    <time dateTime={note.date}>{formatDate(note.date)}</time>
+                    <p>{note.text}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
       </div>
     </>
   );

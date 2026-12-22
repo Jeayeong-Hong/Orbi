@@ -1,4 +1,13 @@
-export type Task = { id: string; date: string; title: string; completed: boolean; pinned: boolean; carriedFrom?: string; dueOn?: string };
+export type Task = {
+  id: string;
+  date: string;
+  title: string;
+  completed: boolean;
+  pinned: boolean;
+  carriedFrom?: string;
+  dueOn?: string;
+  reviewSource?: { week: string; action: string };
+};
 export type Note = { id: string; date: string; text: string; forReview: boolean };
 export type Routine = { id: string; seriesId?: string; title: string; startsOn: string; endsOn?: string; weekdays: number[] };
 export type Completion = { routineId: string; date: string };

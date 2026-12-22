@@ -188,7 +188,7 @@ export default function App({ data, commit, storage }: {
             setAnnualRecords(annual);
             navigate('records');
           }} />}
-          {screen === 'review' && <WeeklyReview {...viewProps} />}
+          {screen === 'review' && <WeeklyReview {...viewProps} openDate={openRecordDate} />}
           {screen === 'unfinished' && <Unfinished {...viewProps} openDate={openRecordDate} />}
           {screen === 'records' && <Records data={data} today={today} openDate={openRecordDate} initiallyAnnual={annualRecords} />}
         </div>

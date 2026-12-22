@@ -49,7 +49,10 @@ it("persists planner data across connections and keeps the last valid snapshot a
   const directory = mkdtempSync(join(tmpdir(), "orbi-db-"));
   const path = join(directory, "planner.sqlite");
   const original = {
-    tasks: [{ id: "1", title: "주간 회고 읽기", date: "2026-11-30", dueOn: "2026-11-29", completed: true, pinned: false }],
+    tasks: [{
+      id: "1", title: "주간 회고 읽기", date: "2026-11-30", dueOn: "2026-11-29",
+      completed: true, pinned: false, reviewSource: { week: "2026-11-23", action: "주간 회고 읽기" },
+    }],
     notes: [],
     routines: [],
     completions: [],
@@ -69,6 +72,9 @@ it("persists planner data across connections and keeps the last valid snapshot a
       expect(() => second.save({ ...original, tasks: [{ ...original.tasks[0], date: "2026-02-30" }] })).toThrow();
       for (const dueOn of ["2026-02-30", "2026-2-01", "", null, 20260201, "0000-01-01", "9999-01-01"]) {
         expect(() => second.save({ ...original, tasks: [{ ...original.tasks[0], dueOn }] })).toThrow("Invalid planner data");
+      }
+      for (const reviewSource of [null, {}, { week: "2026-11-24", action: "화요일" }, { week: "2026-11-23", action: "" }]) {
+        expect(() => second.save({ ...original, tasks: [{ ...original.tasks[0], reviewSource }] })).toThrow("Invalid planner data");
       }
       expect(second.load()).toEqual(original);
     } finally {

@@ -313,6 +313,19 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
 .orbi-review-note-list li { padding: 20px 0; border-bottom: 1px solid var(--orbi-line); }
 .orbi-review-note-list time { font-size: 12px; color: var(--orbi-muted); font-variant-numeric: tabular-nums; }
 .orbi-review-note-list p { margin-top: 3px; overflow-wrap: anywhere; }
+.orbi-review-summary { margin-bottom: var(--orbi-panel-gap); }
+.orbi-review-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 12px var(--orbi-panel-inset); }
+.orbi-review-summary dl div + div { border-left: 1px solid var(--orbi-line); padding-inline-start: 16px; }
+.orbi-review-summary dt { color: var(--orbi-muted); font-size: 13px; }
+.orbi-review-summary dd { margin: 2px 0 0; font-size: 21px; font-weight: 750; }
+.orbi-review-sidebar { display: grid; gap: var(--orbi-panel-gap); align-content: start; min-width: 0; }
+.orbi-review-date { display: grid; gap: 5px; padding: 0 var(--orbi-panel-inset) 12px; color: var(--orbi-muted); font-size: 13px; }
+.orbi-review-date select { min-width: 0; padding: 8px; font: inherit; color: var(--orbi-ink); background: var(--orbi-soft); border: 1px solid var(--orbi-strong); border-radius: 8px; }
+.orbi-review-plan-list { padding: 0 var(--orbi-panel-inset) 8px; }
+.orbi-review-plan-list li { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 9px 0; overflow-wrap: anywhere; }
+.orbi-review-plan-list li + li { border-top: 1px solid var(--orbi-line); }
+.orbi-review-plan-list li > span { min-width: 0; }
+.orbi-review-plan-list small { display: block; color: var(--orbi-muted); font-size: 12px; }
 
 .orbi-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 var(--orbi-panel-inset) 18px; border-block-end: 1px solid var(--orbi-line); }
 .orbi-metric { display: grid; gap: 7px; padding: 12px 12px 18px; color: var(--orbi-muted); font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; }
