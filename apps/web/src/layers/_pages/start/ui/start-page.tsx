@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 function DownloadLink() {
-  return <a className={styles.download} href={installer}>Windows용 다운로드 <span aria-hidden="true">↓</span></a>;
+  return <a className={styles.download} href={installer}>Windows용 다운로드</a>;
 }
 
 export function StartPage() {
@@ -34,7 +34,7 @@ export function StartPage() {
       </header>}
       footer={<footer className={`${styles.container} ${styles.footer}`}>
         <span>Orbi</span>
-        <a href="https://github.com/Jeayeong-Hong/Orbi">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/Jeayeong-Hong/Orbi">GitHub</a>
       </footer>}>
         <section className={`${styles.container} ${styles.hero}`} aria-labelledby="orbi-title">
           <div className={styles.heroCopy}>
@@ -82,7 +82,7 @@ export function StartPage() {
             <h2 id="download-title">Orbi 받기</h2>
             <p>다운로드한 설치 파일을 실행하세요. 같은 Windows 계정에서 쓰던 ZIP 버전의 기록을 설치형에서도 이어서 열 수 있어요.</p>
             <DownloadLink />
-            <a className={styles.release} href={release}>v{version} 릴리스 노트와 체크섬 <span aria-hidden="true">↗</span></a>
+            <a className={styles.release} href={release}>v{version} 릴리스 노트와 체크섬</a>
           </div>
           <dl className={styles.details}>
             <div>

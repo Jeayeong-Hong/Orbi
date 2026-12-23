@@ -128,7 +128,7 @@ body { margin: 0; background: linear-gradient(180deg, #363743, var(--orbi-bg) 39
 .orbi-main:focus { outline: none; }
 .orbi-main:focus-visible { outline: 2px solid var(--orbi-focus); outline-offset: 5px; border-radius: 12px; }
 .orbi-save-error { color: var(--orbi-danger); background: var(--orbi-paper); border: 1px solid var(--orbi-line); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
-.orbi-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 60px; gap: 8px 18px; padding-bottom: 18px; margin-bottom: 24px; border-bottom: 1px solid var(--orbi-line); }
+.orbi-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 50px; gap: 8px 18px; padding-bottom: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--orbi-line); }
 .orbi-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--orbi-muted); font-size: 13px; }
 .orbi-breadcrumb > span:last-child { color: var(--orbi-ink); font-weight: 650; }
 
