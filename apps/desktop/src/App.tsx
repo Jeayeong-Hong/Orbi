@@ -17,10 +17,11 @@ const destinations = [
 
 type Screen = (typeof destinations)[number]['id'];
 
-export default function App({ data, commit, storage }: {
+export default function App({ data, commit, settings, storageNotice }: {
   data: PlannerData;
   commit: (next: PlannerData, draftKey?: string) => Promise<boolean>;
-  storage: ReactNode;
+  settings: ReactNode;
+  storageNotice: ReactNode;
 }) {
   const [{ today, selected }, setCalendar] = useState(() => ({ today: localDate(), selected: null as string | null }));
   const [screen, setScreen] = useState<Screen>('today');
@@ -185,8 +186,9 @@ export default function App({ data, commit, storage }: {
           <p className="orbi-breadcrumb">
             <span>내 워크스페이스</span><ChevronRight size={14} aria-hidden="true" /><span>{screenLabel}</span>
           </p>
-          {storage}
+          {settings}
         </header>
+        {storageNotice}
         {saveError && <p className="orbi-save-error orbi-motion-region" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
         <div className="orbi-screen" data-screen={screen} key={screen}>
           {screen === 'today' && <Dashboard {...viewProps} date={date} selectDate={selectDate} openRecords={(annual) => {
