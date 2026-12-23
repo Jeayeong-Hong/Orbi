@@ -1,1 +1,1 @@
-export { StartPage as default } from "@/layers/_pages/start";
+export { StartPage as default, metadata } from "@/layers/_pages/start";

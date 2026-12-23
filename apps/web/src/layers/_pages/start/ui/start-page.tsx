@@ -1,46 +1,100 @@
-import { Button } from "@orbi/ui/components/button";
+﻿import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { AppShell } from "@/layers/widgets/app-shell";
+import styles from "./start-page.module.css";
 
-const areas = [
-  { name: "일정", detail: "시간의 흐름을 한눈에", mark: "calendar" },
-  { name: "할 일", detail: "중요한 일부터 차근차근", mark: "task" },
-  { name: "루틴", detail: "꾸준함이 만드는 변화", mark: "routine" },
-] as const;
+const version = "0.2.0";
+const release = `https://github.com/Jeayeong-Hong/Orbi/releases/tag/v${version}`;
+const installer = `https://github.com/Jeayeong-Hong/Orbi/releases/download/v${version}/Orbi-Setup-${version}-x64.exe`;
+const screenshots = `/orbi/desktop-${version}`;
+
+export const metadata: Metadata = {
+  title: { absolute: "Orbi · Windows용 개인 플래너" },
+  description: "오늘의 할 일부터 다음 주 계획까지. Windows용 Orbi를 받아 할 일, 루틴, 주간 회고를 한곳에서 관리하세요.",
+};
+
+function DownloadLink() {
+  return <a className={styles.download} href={installer}>Windows용 다운로드 <span aria-hidden="true">↓</span></a>;
+}
 
 export function StartPage() {
-  return <AppShell>
-    <section className="grid gap-14 px-6 pb-16 pt-16 sm:px-10 sm:py-24 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-16 lg:px-16 lg:py-28">
-      <div className="max-w-xl">
-        <p className="mb-7 flex items-center gap-2 text-sm text-primary"><span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />나를 위한 일상의 중심</p>
-        <h1 className="break-keep text-[clamp(2rem,4vw,3.4rem)] font-semibold leading-[1.25] tracking-[-0.065em]">하루를 가볍게,<br />중요한 일은 선명하게.</h1>
-        <p className="mt-7 max-w-sm text-base leading-8 text-muted-foreground">흩어진 일정과 할 일, 이어가고 싶은 습관까지.<br className="hidden sm:block" /> Orbi에서 나만의 일상을 차분히 정리하세요.</p>
-        <Button asChild size="lg" className="mt-9"><a href="#overview">Orbi 살펴보기</a></Button>
-      </div>
-      <div aria-hidden="true" className="relative mx-auto grid aspect-square w-full max-w-[400px] place-items-center">
-        <div className="absolute inset-[4%] rounded-full border border-border" />
-        <div className="absolute inset-[17%] rounded-full border border-primary/25" />
-        <div className="absolute inset-[31%] rounded-full bg-secondary" />
-        <div className="relative grid size-20 place-items-center rounded-[24px] bg-primary text-4xl font-light text-primary-foreground">o</div>
-        <span className="absolute left-[4%] top-[22%] rounded-lg border bg-card px-5 py-3 text-sm shadow-xs">일정</span>
-        <span className="absolute right-[1%] top-[46%] rounded-lg border bg-card px-5 py-3 text-sm shadow-xs">할 일</span>
-        <span className="absolute bottom-[7%] left-[32%] rounded-lg border bg-card px-5 py-3 text-sm shadow-xs">루틴</span>
-      </div>
-    </section>
-    <section id="overview" aria-labelledby="overview-title" className="mx-6 mb-16 scroll-mt-8 rounded-2xl border bg-card px-6 py-8 sm:mx-10 sm:p-10 lg:mx-16">
-      <div className="flex flex-col gap-3 border-b pb-7 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 id="overview-title" className="text-xl font-semibold tracking-tight">내 하루에 필요한 것들</h2>
-        <p className="text-sm text-muted-foreground">지금은 Orbi의 첫 공간을 준비하고 있어요.</p>
-      </div>
-      <ul className="grid gap-8 pt-8 sm:grid-cols-3">
-        {areas.map((area) => <li key={area.mark} className="flex gap-4">
-          <span aria-hidden="true" className="mt-1 grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="size-5">
-              {area.mark === "calendar" ? <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4m8-4v4M4 10h16" /></> : area.mark === "task" ? <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></> : <><path d="M19 7a8 8 0 1 0 1 9M19 3v5h-5" /><path d="M12 8v4l3 2" /></>}
-            </svg>
-          </span>
-          <div><h3 className="font-medium">{area.name}</h3><p className="mt-1.5 text-sm leading-6 text-muted-foreground">{area.detail}</p></div>
-        </li>)}
-      </ul>
-    </section>
-  </AppShell>;
+  return (
+    <AppShell className={styles.page} skipClassName={styles.skip}
+      header={<header className={styles.header}>
+        <div className={`${styles.container} ${styles.headerInner}`}>
+          <Link href="/" className={styles.brand} aria-label="Orbi 시작 화면">
+            <span className={styles.mark} aria-hidden="true"><span /></span>Orbi
+          </Link>
+          <nav aria-label="주 메뉴" className={styles.nav}>
+            <a href="#overview">제품 소개</a>
+            <a href="#download">다운로드</a>
+          </nav>
+        </div>
+      </header>}
+      footer={<footer className={`${styles.container} ${styles.footer}`}>
+        <span>Orbi</span>
+        <a href="https://github.com/Jeayeong-Hong/Orbi">GitHub <span aria-hidden="true">↗</span></a>
+      </footer>}>
+        <section className={`${styles.container} ${styles.hero}`} aria-labelledby="orbi-title">
+          <div className={styles.heroCopy}>
+            <p className={styles.platform}>Windows용 개인 플래너</p>
+            <h1 id="orbi-title">오늘의 할 일부터 <em>다음 주 계획까지.</em></h1>
+            <p className={styles.lede}>오늘 할 일과 루틴을 체크하고, 주간 회고에서 정한 다음 행동을 날짜별 계획에 추가하세요.</p>
+            <DownloadLink />
+            <p className={styles.version}>v{version} <span aria-hidden="true">·</span> Windows x64 <span aria-hidden="true">·</span> 설치형</p>
+          </div>
+          <figure className={styles.heroFigure}>
+            <Image src={`${screenshots}/today.jpg`} alt="Orbi의 오늘 화면. 할 일, 주간 루틴, 어제 기록과 한 줄 메모가 한 화면에 표시됩니다."
+              width={1320} height={880} sizes="(min-width: 1240px) 780px, (min-width: 900px) 61vw, 94vw" preload />
+          </figure>
+        </section>
+
+        <section className={`${styles.container} ${styles.overview}`} id="overview" aria-labelledby="overview-title">
+          <div className={styles.sectionLead}>
+            <p className={styles.platform}>제품 소개</p>
+            <h2 id="overview-title">매일의 기록이<br />다음 계획으로 이어져요.</h2>
+            <p>할 일은 날짜와 마감일로 관리하고, 반복할 일은 주간 루틴에 담으세요. 미완료 항목은 따로 모아볼 수 있습니다.</p>
+          </div>
+          <div className={styles.featureGrid}>
+            <article className={styles.feature}>
+              <div className={styles.featureCopy}>
+                <h3>주간 회고에서 다음 행동으로</h3>
+                <p>이번 주를 돌아보고 다음 행동을 적으세요. 날짜를 골라 할 일로 등록하고 다음 회고에서 완료 여부를 볼 수 있어요.</p>
+              </div>
+              <Image src={`${screenshots}/review.jpg`} alt="주간 회고 화면에 회고 입력란과 다음 주 계획 등록 목록이 표시됩니다."
+                width={1320} height={880} sizes="(min-width: 900px) 46vw, 94vw" />
+            </article>
+            <article className={styles.feature}>
+              <div className={styles.featureCopy}>
+                <h3>한 달과 한 해의 달성 기록</h3>
+                <p>달력에서 하루의 기록을 열고 루틴별 완료 횟수와 달성률을 비교하세요. 반복 요일을 바꿔도 지난 기록은 남습니다.</p>
+              </div>
+              <Image src={`${screenshots}/records.jpg`} alt="달성 기록 화면에 월간 달력, 연간 그래프, 루틴별 달성률이 표시됩니다."
+                width={1320} height={880} sizes="(min-width: 900px) 46vw, 94vw" />
+            </article>
+          </div>
+        </section>
+
+        <section className={`${styles.container} ${styles.install}`} id="download" aria-labelledby="download-title">
+          <div className={styles.installIntro}>
+            <p className={styles.platform}>Windows x64 설치형</p>
+            <h2 id="download-title">Orbi 받기</h2>
+            <p>다운로드한 설치 파일을 실행하세요. 같은 Windows 계정에서 쓰던 ZIP 버전의 기록을 설치형에서도 이어서 열 수 있어요.</p>
+            <DownloadLink />
+            <a className={styles.release} href={release}>v{version} 릴리스 노트와 체크섬 <span aria-hidden="true">↗</span></a>
+          </div>
+          <dl className={styles.details}>
+            <div>
+              <dt>기록 저장 위치</dt>
+              <dd>기록은 이 PC의 <code>%APPDATA%\Orbi</code>에 저장됩니다. 앱에서 JSON 백업을 내보내고 복원할 수 있습니다.</dd>
+            </div>
+            <div>
+              <dt>설치 파일 확인</dt>
+              <dd>이 설치 파일에는 코드 서명이 없어 Windows에서 경고할 수 있습니다. 공식 GitHub 릴리스의 SHA-256 체크섬으로 파일을 확인할 수 있습니다.</dd>
+            </div>
+          </dl>
+        </section>
+    </AppShell>
+  );
 }

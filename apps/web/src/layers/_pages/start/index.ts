@@ -1,1 +1,1 @@
-export { StartPage } from "./ui/start-page";
+export { StartPage, metadata } from "./ui/start-page";
