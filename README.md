@@ -4,7 +4,7 @@ Orbi는 오늘 할 일과 루틴을 기록하고, 주간 회고와 월간·연�
 
 ## Windows 앱
 
-[GitHub Releases](https://github.com/Jeayeong-Hong/Orbi/releases)에서 버전별 Windows x64 압축본을 받을 수 있습니다. 압축을 푼 뒤 `Orbi.exe`를 실행하세요.
+[GitHub Releases](https://github.com/Jeayeong-Hong/Orbi/releases)에서 Windows x64 설치 파일을 받을 수 있습니다. `Orbi-Setup-<버전>-x64.exe`를 실행해 설치하세요. 기존 ZIP으로 쓰던 기록은 같은 Windows 계정으로 설치형을 실행하면 이어서 사용할 수 있습니다. 설치 후 새 버전은 앱의 업데이트 메뉴에서 확인할 수 있습니다.
 
 Node.js 22.19.0과 Corepack을 준비한 뒤 다음 명령을 실행합니다.
 
@@ -15,7 +15,7 @@ corepack.cmd pnpm --filter @orbi/desktop package:win
 
 빌드가 출력한 `.local/desktop/Orbi-win-x64-*/Orbi.exe`를 실행합니다. 다른 곳으로 옮길 때는 실행 파일이 들어 있는 폴더 전체를 복사하세요. 별도 패키징 없이 개발 결과를 실행하려면 `corepack.cmd pnpm --filter @orbi/desktop build`와 `corepack.cmd pnpm --filter @orbi/desktop start:desktop`를 순서대로 실행합니다.
 
-### 데스크톱 개발 버전 사용법
+### 데스크톱 사용법
 
 주간 날짜 선택이나 달성 기록의 월간 달력에서 미래 날짜를 눌러 할 일을 미리 등록할 수 있습니다. 예정일이 되면 완료 표시가 가능하고 달성 기록 집계에 포함됩니다. **오늘** 메뉴를 누르면 현재 날짜로 돌아옵니다.
 
