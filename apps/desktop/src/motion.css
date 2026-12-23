@@ -1,0 +1,249 @@
+:root {
+  --orbi-motion-feedback: 120ms;
+  --orbi-motion-layout: 180ms;
+  --orbi-motion-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+.orbi-rail-label {
+  min-inline-size: 0;
+  max-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+}
+
+.orbi-shell[data-expanded='true'] .orbi-rail-label {
+  max-inline-size: 104px;
+  opacity: 1;
+}
+
+.orbi-routine-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.orbi-routine-disclosure[data-open='true'] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.orbi-routine-disclosure > div {
+  display: flow-root;
+  min-block-size: 0;
+  overflow: clip;
+}
+
+.orbi-routine-disclosure .orbi-routine-form {
+  padding-block-end: 2px;
+}
+
+.orbi-task-row[data-exiting='true'] {
+  min-height: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.orbi-task-list,
+.orbi-records-layout {
+  position: relative;
+}
+
+.orbi-check::before,
+.orbi-routine-cell > svg {
+  opacity: 0;
+  scale: .72;
+}
+
+.orbi-check:checked::before,
+.orbi-routine-cell[aria-pressed='true'] > svg {
+  opacity: 1;
+  scale: 1;
+}
+
+:is(.orbi-shell, .orbi-storage) button:is(:disabled, [aria-disabled='true']),
+.orbi-shell .orbi-check:is(:disabled, [aria-disabled='true']),
+.orbi-task-label:has(.orbi-check:is(:disabled, [aria-disabled='true'])) {
+  cursor: not-allowed;
+}
+
+.orbi-inline-form:focus-within,
+.orbi-review-field textarea:focus {
+  background: var(--orbi-paper);
+}
+
+.orbi-review-field textarea:focus,
+.orbi-check:hover:where(:not(:disabled, [aria-disabled='true'])) {
+  border-color: var(--orbi-focus);
+}
+
+@media (max-width: 610px) {
+  .orbi-rail,
+  .orbi-shell[data-expanded='true'] .orbi-rail {
+    flex-wrap: nowrap;
+  }
+
+  .orbi-nav,
+  .orbi-shell[data-expanded='true'] .orbi-nav {
+    order: 0;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .orbi-nav > .orbi-rail-button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-inline-size: 37px;
+  }
+
+  .orbi-brand,
+  .orbi-rail-toggle {
+    flex: none;
+  }
+
+  .orbi-brand,
+  .orbi-rail-button {
+    column-gap: 0;
+  }
+
+  .orbi-shell[data-expanded='true'] :is(.orbi-brand, .orbi-rail-button) {
+    column-gap: 6px;
+  }
+}
+
+@media (max-width: 500px) {
+  /* Give navigation labels room below the Windows app's minimum width. */
+  .orbi-shell[data-expanded='true'] :is(.orbi-brand, .orbi-rail-toggle) {
+    column-gap: 0;
+  }
+
+  .orbi-shell[data-expanded='true'] :is(.orbi-brand, .orbi-rail-toggle) > .orbi-rail-label {
+    max-inline-size: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .orbi-screen {
+    animation: orbi-screen-enter 215ms var(--orbi-motion-ease);
+  }
+
+  .orbi-motion-region {
+    animation: orbi-content-enter 150ms var(--orbi-motion-ease);
+  }
+
+  .orbi-motion-item {
+    animation: orbi-item-enter 150ms var(--orbi-motion-ease);
+  }
+
+  .orbi-task-row[data-exiting='true'] {
+    animation: none;
+  }
+
+  .orbi-rail {
+    transition: width var(--orbi-motion-layout) var(--orbi-motion-ease);
+  }
+
+  .orbi-rail-label {
+    transition:
+      max-inline-size var(--orbi-motion-layout) var(--orbi-motion-ease),
+      opacity var(--orbi-motion-feedback) ease-out;
+  }
+
+  :is(.orbi-shell, .orbi-storage) button,
+  .orbi-shell .orbi-check {
+    transition:
+      background-color var(--orbi-motion-feedback) ease-out,
+      border-color var(--orbi-motion-feedback) ease-out,
+      box-shadow var(--orbi-motion-feedback) ease-out,
+      color var(--orbi-motion-feedback) ease-out,
+      transform var(--orbi-motion-feedback) var(--orbi-motion-ease);
+  }
+
+  :is(.orbi-shell, .orbi-storage) button:active:where(:not(:disabled, [aria-disabled='true'])),
+  .orbi-shell .orbi-check:active:where(:not(:disabled, [aria-disabled='true'])) {
+    transform: scale(.97);
+    transition-duration: 70ms;
+  }
+
+  .orbi-inline-form,
+  .orbi-review-field textarea {
+    transition:
+      background-color var(--orbi-motion-feedback) ease-out,
+      border-color var(--orbi-motion-feedback) ease-out;
+  }
+
+  .orbi-routine-disclosure {
+    transition:
+      grid-template-rows var(--orbi-motion-layout) var(--orbi-motion-ease),
+      visibility 0s linear var(--orbi-motion-layout);
+  }
+
+  .orbi-routine-disclosure[data-open='true'] {
+    transition-delay: 0s;
+  }
+
+  /* Show the full focus outline even when Tab reaches the form during the reveal. */
+  .orbi-routine-disclosure[data-open='true']:has(:focus-visible) {
+    transition: none;
+  }
+
+  .orbi-check::before,
+  .orbi-routine-cell > svg {
+    transition:
+      opacity var(--orbi-motion-feedback) ease-out,
+      scale var(--orbi-motion-feedback) var(--orbi-motion-ease);
+  }
+
+  .orbi-year-fill {
+    transform-origin: bottom;
+    animation: orbi-bar-enter 220ms var(--orbi-motion-ease);
+    transition:
+      height 220ms var(--orbi-motion-ease),
+      background-color var(--orbi-motion-feedback) ease-out;
+  }
+
+  @media (max-width: 610px) {
+    .orbi-brand {
+      transition: column-gap var(--orbi-motion-layout) var(--orbi-motion-ease);
+    }
+
+    .orbi-shell .orbi-rail-button {
+      transition-property: background-color, border-color, box-shadow, color, transform, column-gap;
+      transition-duration: var(--orbi-motion-feedback), var(--orbi-motion-feedback),
+        var(--orbi-motion-feedback), var(--orbi-motion-feedback), var(--orbi-motion-feedback), var(--orbi-motion-layout);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbi-rail {
+    transition: none;
+  }
+}
+
+@keyframes orbi-screen-enter {
+  from {
+    opacity: .84;
+    translate: 0 6px;
+  }
+}
+
+@keyframes orbi-content-enter {
+  from {
+    opacity: .9;
+  }
+}
+
+@keyframes orbi-item-enter {
+  from {
+    opacity: .94;
+    translate: 0 2px;
+  }
+}
+
+@keyframes orbi-bar-enter {
+  from {
+    scale: 1 .75;
+  }
+}

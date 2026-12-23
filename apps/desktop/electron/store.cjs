@@ -20,16 +20,37 @@ function rows(values, validate, key) {
     new Set(values.map(key)).size === values.length;
 }
 
+function reviewSource(value) {
+  return value === undefined || (value && date(value.week) && new Date(value.week).getUTCDay() === 1 && label(value.action, 240));
+}
+
+function validateRoutineRanges(routines) {
+  const ordered = routines.filter((routine) => routine.startsOn !== routine.endsOn)
+    .sort((left, right) => left.startsOn.localeCompare(right.startsOn));
+  const previousBySeries = new Map();
+  for (const routine of ordered) {
+    const series = routine.seriesId ?? routine.id;
+    const previous = previousBySeries.get(series);
+    if (previous && (previous.endsOn === undefined || routine.startsOn < previous.endsOn)) {
+      throw new Error("Overlapping routine versions");
+    }
+    previousBySeries.set(series, routine);
+  }
+}
+
 function encode(data) {
   const entryId = (entry) => entry.id;
   function validRoutine(routine) {
-    return id(routine.id) && label(routine.title, 240) && date(routine.startsOn) &&
+    return id(routine.id) && (routine.seriesId === undefined || id(routine.seriesId)) &&
+      label(routine.title, 240) && date(routine.startsOn) &&
       (routine.endsOn === undefined || (date(routine.endsOn) && routine.endsOn >= routine.startsOn)) &&
       Array.isArray(routine.weekdays) && routine.weekdays.length > 0 &&
       new Set(routine.weekdays).size === routine.weekdays.length &&
       routine.weekdays.every((day) => Number.isInteger(day) && day >= 1 && day <= 7);
   }
   if (!data || !rows(data.tasks, (task) => id(task.id) && date(task.date) && label(task.title, 240) &&
+    (task.dueOn === undefined || (date(task.dueOn) && task.dueOn >= "0001-01-01" && task.dueOn <= "9998-12-31")) &&
+    reviewSource(task.reviewSource) &&
     bool(task.completed) && bool(task.pinned) && (task.carriedFrom === undefined || id(task.carriedFrom)), entryId) ||
     !rows(data.notes, (note) => id(note.id) && date(note.date) && label(note.text, 2000) && bool(note.forReview), entryId) ||
     !rows(data.routines, validRoutine, entryId) ||
@@ -38,6 +59,7 @@ function encode(data) {
       text(review.wins, 12000) && text(review.change, 12000) && text(review.next, 12000), (review) => review.week)) {
     throw new Error("Invalid planner data");
   }
+  validateRoutineRanges(data.routines);
   const routines = new Map(data.routines.map((routine) => [routine.id, routine]));
   for (const completion of data.completions) {
     const routine = routines.get(completion.routineId);
@@ -50,12 +72,44 @@ function encode(data) {
   return json;
 }
 
+function validateDraft(key, value) {
+  const match = typeof key === "string" && /^(task|note|review):(\d{4}-\d{2}-\d{2})$/.exec(key);
+  if (!match || !date(match[2]) || (match[1] === "review" && new Date(match[2]).getUTCDay() !== 1)) {
+    throw new Error("Invalid draft key");
+  }
+  if (value === null) return;
+  if (match[1] === "task" && text(value, 240)) return;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid draft");
+  const size = Object.keys(value).length;
+  if (match[1] === "note" && size === 2 && text(value.text, 2000) && bool(value.forReview)) return;
+  if (match[1] === "review" && size === 3 && text(value.wins, 12000) &&
+    text(value.change, 12000) && text(value.next, 12000)) return;
+  throw new Error("Invalid draft");
+}
+
 function openStore(databasePath) {
   const db = new DatabaseSync(databasePath);
   try {
     db.exec("CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
+    db.exec("CREATE TABLE IF NOT EXISTS drafts (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     const read = db.prepare("SELECT data FROM planner WHERE id = 1");
     const write = db.prepare("INSERT INTO planner VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data");
+    const putDraft = db.prepare("INSERT OR REPLACE INTO drafts VALUES (?, ?)");
+    const removeDraft = db.prepare("DELETE FROM drafts WHERE key = ?");
+    function commit(data, draftKey, restoring) {
+      const json = encode(data);
+      if (draftKey !== undefined) validateDraft(draftKey, null);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        write.run(json);
+        if (restoring) db.exec("DELETE FROM drafts");
+        else if (draftKey !== undefined) removeDraft.run(draftKey);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    }
     return {
       load: () => {
         const row = read.get();
@@ -64,7 +118,27 @@ function openStore(databasePath) {
         encode(data);
         return data;
       },
-      save: (data) => write.run(encode(data)),
+      drafts: () => {
+        const entries = {};
+        let damaged = false;
+        for (const row of db.prepare("SELECT key, value FROM drafts").all()) {
+          try {
+            const value = JSON.parse(row.value);
+            validateDraft(row.key, value);
+            if (value !== null) entries[row.key] = value;
+          } catch {
+            damaged = true;
+          }
+        }
+        return { entries, damaged };
+      },
+      writeDraft: (key, value) => {
+        validateDraft(key, value);
+        if (value === null) removeDraft.run(key);
+        else putDraft.run(key, JSON.stringify(value));
+      },
+      save: (data, draftKey) => commit(data, draftKey, false),
+      restore: (data) => commit(data, undefined, true),
       close: () => db.close(),
     };
   } catch (error) {
