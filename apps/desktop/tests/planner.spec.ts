@@ -17,6 +17,7 @@ test("opens directly on Today, keeps records after restart, and covers backups a
   let instance = await launch(profile);
   try {
     const page = await instance.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 960 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await expect(page.getByRole("heading", { name: "오늘", exact: true })).toBeVisible();
