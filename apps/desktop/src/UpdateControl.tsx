@@ -45,7 +45,10 @@ const nextCommands: Partial<Record<UpdateState["status"], Command>> = {
   ready: "install",
 };
 
-export function UpdateControl({ storageBusy }: { storageBusy: boolean }) {
+export function UpdateControl({ storageBusy, onStatus }: {
+  storageBusy: boolean;
+  onStatus: (status: UpdateState["status"] | undefined) => void;
+}) {
   const [state, setState] = useState<UpdateState>();
   const [failure, setFailure] = useState<Failure>();
   const [pending, setPending] = useState<Command>();
@@ -115,6 +118,7 @@ export function UpdateControl({ storageBusy }: { storageBusy: boolean }) {
   }
 
   const status = state?.status;
+  useEffect(() => { onStatus(status); }, [onStatus, status]);
   const error = failure ?? state?.error ?? (status === "error" ? "check" : undefined);
   const running = error || !status ? undefined : runningCommands[status];
   const retry = error === "storage-busy" ? "install" : error === "install-interrupted" ? "check" : error;

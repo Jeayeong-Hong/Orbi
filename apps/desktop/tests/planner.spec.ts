@@ -80,26 +80,54 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     await expect(page.getByRole("button", { name: "올해", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("month.png"), fullPage: true, animations: "disabled" });
     await page.getByRole("button", { name: "올해", exact: true }).click();
-    await expect(page.getByRole("heading", { name: `${today.slice(0, 4)}년 한눈에`, exact: true })).toBeVisible();
+    const annualHeading = `${today.slice(0, 4)}년 한눈에`;
+    await expect(page.getByRole("heading", { name: annualHeading, exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("year.png"), fullPage: true, animations: "disabled" });
+
+    const settings = page.getByRole("button", { name: "설정", exact: true });
+    const settingsDialog = page.getByRole("dialog", { name: "설정", exact: true });
+    await expect(page.getByRole("button", { name: /백업 내보내기|백업 복원/ })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "앱 업데이트" })).toHaveCount(0);
+    await settings.press("Enter");
+    await expect(settingsDialog.getByRole("group", { name: "앱 업데이트" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settingsDialog).toBeHidden();
+    await expect(settings).toBeFocused();
+
+    const todayNav = page.getByRole("navigation", { name: "주 메뉴" }).getByRole("button", { name: "오늘", exact: true });
+    const todayBounds = await todayNav.boundingBox();
+    if (!todayBounds) throw new Error("Today navigation is outside the viewport");
+    const backdropX = todayBounds.x + todayBounds.width / 2;
+    const backdropY = todayBounds.y + todayBounds.height / 2;
+    await settings.click();
+    const dialogBounds = await settingsDialog.boundingBox();
+    if (!dialogBounds) throw new Error("Settings dialog is outside the viewport");
+    expect(backdropX).toBeLessThan(dialogBounds.x);
+    await page.mouse.click(backdropX, backdropY);
+    await page.keyboard.press("Escape");
+    await expect(settingsDialog).toBeHidden();
+    await expect(page.getByRole("heading", { name: annualHeading, exact: true })).toBeVisible();
 
     await instance.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] });
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
     }, backup);
-    await page.getByRole("button", { name: "백업 내보내기" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "백업을 저장했습니다." })).toBeVisible();
+    await settings.click();
+    await settingsDialog.getByRole("button", { name: "백업 내보내기", exact: true }).click();
+    await expect(settingsDialog.getByRole("status").filter({ hasText: "백업을 저장했습니다." })).toBeVisible();
     const contents = await readFile(backup, "utf8");
     expect(contents).toContain("Orbi 기록 확인");
     expect(contents).toContain("꾸준히 기록했다");
     expect((await readFile(join(profile, "planner.sqlite"))).toString("ascii", 0, 15)).toBe("SQLite format 3");
 
     await writeFile(backup, '{"version":1,"planner":{}}', "utf8");
-    await page.getByRole("button", { name: "백업 복원" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "백업을 복원하지 못했습니다." })).toBeVisible();
+    const restore = settingsDialog.getByRole("button", { name: "백업 복원", exact: true });
+    await restore.click();
+    await expect(settingsDialog.getByRole("status").filter({ hasText: "백업을 복원하지 못했습니다." })).toBeVisible();
     await writeFile(backup, contents.replace("Orbi 기록 확인", "복원한 기록 확인"), "utf8");
-    await page.getByRole("button", { name: "백업 복원" }).click();
+    await restore.click();
+    await expect(settingsDialog).toBeHidden();
     await expect(page.getByRole("checkbox", { name: "복원한 기록 확인" })).toBeChecked();
     expect(errors).toEqual([]);
     await instance.close();
@@ -111,6 +139,16 @@ test("opens directly on Today, keeps records after restart, and covers backups a
     await reopened.emulateMedia({ reducedMotion: "reduce" });
     await reopened.screenshot({ path: testInfo.outputPath("compact.png"), fullPage: true, animations: "disabled" });
     expect(await reopened.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await reopened.getByRole("button", { name: "설정", exact: true }).press("Enter");
+    const compactDialog = reopened.getByRole("dialog", { name: "설정", exact: true });
+    await expect(compactDialog).toBeVisible();
+    expect(await compactDialog.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0);
+    const compactBounds = await compactDialog.boundingBox();
+    if (!compactBounds) throw new Error("Settings dialog is outside the viewport");
+    expect(compactBounds.x).toBeGreaterThanOrEqual(0);
+    expect(compactBounds.x + compactBounds.width).toBeLessThanOrEqual(480);
+    await reopened.keyboard.press("Escape");
+    await expect(compactDialog).toBeHidden();
     const tomorrow = offsetDate(today, 1);
     await reopened.clock.setFixedTime(new Date(`${tomorrow}T08:00:00`));
     await reopened.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -136,6 +174,7 @@ test("restores a valid backup even when the database cannot open", async () => {
     const page = await instance.firstWindow();
     await expect(page.getByRole("group", { name: "로컬 저장 및 백업" }).getByRole("status")).toContainText("기록을 열 수 없습니다");
     await expect(page.getByRole("group", { name: "앱 업데이트" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "설정", exact: true })).toBeHidden();
     await instance.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [filePath] });
       dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });

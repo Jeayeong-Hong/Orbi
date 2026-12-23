@@ -154,7 +154,12 @@ test("backs up before replacing data and prevents a failed safety copy from over
     const dir = join(profile, "backups");
     expect(await readdir(dir)).toHaveLength(1);
     await task.fill("미완성 초안");
-    await button(page, "백업 복원").click();
+    const settings = button(page, "설정");
+    const settingsDialog = page.getByRole("dialog", { name: "설정", exact: true });
+    const restore = settingsDialog.getByRole("button", { name: "백업 복원", exact: true });
+    await settings.click();
+    await restore.click();
+    await expect(settingsDialog).toBeHidden();
     await expect(row).toHaveCount(0);
     await expect(task).toHaveValue("");
     const backups = await readdir(dir);
@@ -166,8 +171,9 @@ test("backs up before replacing data and prevents a failed safety copy from over
     await expect(kept).toBeVisible();
     await rename(dir, join(profile, "saved-backups"));
     await writeFile(dir, "directory unavailable");
-    await button(page, "백업 복원").click();
-    await expect(page.getByRole("group", { name: "로컬 저장 및 백업" }).getByRole("status")).toContainText("복원하지 못했습니다");
+    await settings.click();
+    await restore.click();
+    await expect(settingsDialog.getByRole("status").filter({ hasText: "복원하지 못했습니다" })).toBeVisible();
     await page.reload();
     await expect(kept).toBeVisible();
   } finally { await app.close(); }
@@ -192,7 +198,8 @@ test("keeps midnight drafts on their original day and continues saving when dail
     await expect(task).toHaveValue("자정 전");
     await task.press("Enter");
     await expect(page.getByRole("checkbox", { name: "자정 전" })).toBeVisible();
-    await expect(page.getByText("기록 저장됨 · 자동 백업 실패")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "설정", exact: true })).toBeHidden();
+    await expect(page.getByRole("status").filter({ hasText: "기록 저장됨 · 자동 백업 실패" })).toBeVisible();
     await page.getByRole("checkbox", { name: "자정 전" }).click();
     await expect(page.getByRole("checkbox", { name: "자정 전" })).toBeChecked();
     await rename(join(profile, "backups"), join(profile, "blocker"));
